@@ -26,6 +26,9 @@
 - **Never point an `exports` entry outside `dist/`,** except for
   `./package.json`. The entry names where siroc writes, so one aimed at a file
   in the repository overwrites that file.
+- **A change to the package needs a changeset.** `npm run changeset` writes one,
+  and `RELEASING.md` has what happens to it. Never publish by hand, and never
+  delete `.changeset/pre.json` or a changeset it lists.
 - **Both pipelines run the same checks.** A job added to
   `.github/workflows/ci.yml` goes in `.gitlab-ci.yml` too, and the other way.
 
@@ -38,15 +41,16 @@ and OpenCode. Where a tool has no MCP support, use
 
 ## Layout
 
-| Path                  | Purpose                                                   |
-| --------------------- | --------------------------------------------------------- |
-| `src/index.js`        | The Nuxt module                                           |
-| `src/server/`         | What the module uses while Nuxt starts, builds and serves |
-| `test/`               | Unit tests, in the layout of `src/`                       |
-| `test/pack-check.cjs` | Loads the package from its tarball, in the build jobs     |
-| `scripts/`            | Repository tooling, which the package doesn't have        |
-| `.githooks/`          | Committed hooks, enabled by `npm install`                 |
-| `.gitlab/scripts/`    | Checks that both pipelines run                            |
+| Path                  | Purpose                                                            |
+| --------------------- | ------------------------------------------------------------------ |
+| `src/index.js`        | The Nuxt module                                                    |
+| `src/server/`         | What the module uses while Nuxt starts, builds and serves          |
+| `test/`               | Unit tests, in the layout of `src/`                                |
+| `test/pack-check.cjs` | Loads the package from its tarball, in the build jobs              |
+| `.changeset/`         | Changes that no stable release has yet, and the changelog's format |
+| `scripts/`            | Repository tooling, which the package doesn't have                 |
+| `.githooks/`          | Committed hooks, enabled by `npm install`                          |
+| `.gitlab/scripts/`    | Checks that both pipelines run                                     |
 
 ## Commands
 
@@ -56,6 +60,7 @@ npm run build        # siroc, to dist/
 npm test             # jest, coverage floor enforced
 npm run lint         # every linter except prose
 npm run lint:prose   # Vale, after `npm run lint:prose:install`
+npm run changeset    # records a change for the changelog and the version
 ```
 
 ## Toolchain

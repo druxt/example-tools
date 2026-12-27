@@ -2,15 +2,17 @@
 # Add a term here rather than switching the check off for a file.
 actionlint
 Autobuild
+autolinks
 automerge
 coderabbit
 colour
 commitlint
+commonmark
 corepack
 cspell
 DDEV
-druxt
 Druxt
+druxt
 druxtjs
 esbuild
 gitleaks

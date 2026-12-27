@@ -1,5 +1,8 @@
 # @druxt/example-tools
 
+[![npm](https://img.shields.io/npm/v/%40druxt%2Fexample-tools)](https://www.npmjs.com/package/@druxt/example-tools)
+[![npm@next](https://img.shields.io/npm/v/%40druxt%2Fexample-tools/next)](https://www.npmjs.com/package/@druxt/example-tools?activeTab=versions)
+[![npm@dev](https://img.shields.io/npm/v/%40druxt%2Fexample-tools/dev)](https://www.npmjs.com/package/@druxt/example-tools?activeTab=versions)
 [![CI](https://github.com/druxt/example-tools/actions/workflows/ci.yml/badge.svg?branch=1.0.x)](https://github.com/druxt/example-tools/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/druxt/example-tools/branch/1.0.x/graph/badge.svg)](https://codecov.io/gh/druxt/example-tools)
 [![Known Vulnerabilities](https://snyk.io/test/github/druxt/example-tools/badge.svg?targetFile=package.json)](https://snyk.io/test/github/druxt/example-tools?targetFile=package.json)
@@ -44,7 +47,8 @@ Each one is a custom property on the page, such as `--druxt-example-bar`.
 ## Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers getting set up, what to run before
-you push, and commit messages.
+you push, and commit messages. [RELEASING.md](RELEASING.md) has how a version
+gets to npm.
 
 ## Licence
 
