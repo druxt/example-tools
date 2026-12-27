@@ -1,6 +1,6 @@
 module.exports = {
   collectCoverage: true,
-  collectCoverageFrom: ['src/**/*.{js,mjs}'],
+  collectCoverageFrom: ['src/**/*.{js,mjs,vue}'],
   coverageDirectory: './coverage/',
   // A floor, not a target: what the tests reach today, rounded down. Raise it
   // as coverage improves, and never lower it to make a change pass.
@@ -11,17 +11,19 @@ module.exports = {
   coverageThreshold: {
     global: {
       statements: 100,
-      branches: 85,
+      branches: 87,
       functions: 100,
       lines: 100,
     },
   },
   coveragePathIgnorePatterns: ['/dist/', '/node_modules/'],
-  moduleFileExtensions: ['js', 'mjs', 'json'],
-  testEnvironment: 'node',
+  moduleFileExtensions: ['js', 'mjs', 'json', 'vue'],
+  testEnvironment: 'jsdom',
   transform: {
     '^.+\\.(js)$': 'esbuild-jest',
     // Named, or esbuild-jest reads the file as text.
     '^.+\\.(mjs)$': ['esbuild-jest', { loaders: { '.mjs': 'js' } }],
+    '^.+\\.(vue)$': 'vue-jest',
   },
+  transformIgnorePatterns: ['/node_modules/(?!(druxt)/)'],
 }

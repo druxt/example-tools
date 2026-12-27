@@ -2,6 +2,10 @@ node_modules/
 dist/
 coverage/
 reports/
+
+# Lodash templates are not JavaScript until Nuxt renders them.
+templates/
+
 .vale/
 package-lock.json
 

@@ -13,8 +13,9 @@ top names the example, and opens a guide of small changes to try. It also turns
 on notes about the page, and a view of the components that drew it.
 
 It is not on npm yet, and it is not finished. The Nuxt module is here, and sets
-an example's colours. So are the scripts that start an example. The parts above
-follow, one pull request at a time.
+an example's colours and words. The bar and the notes are here too, and so are
+the scripts that start an example. The guide and the view of the components
+follow, so the bar's buttons for those two do nothing yet.
 
 ## What it works with
 
@@ -27,6 +28,24 @@ follow, one pull request at a time.
 
 The components this package brings don't work on Druxt 0.24 and older.
 
+## The bar and the notes
+
+```vue
+<!-- layouts/default.vue, above the site's own header -->
+<DruxtExampleBar />
+```
+
+The module's options set the bar's `name`, `source`, `docs`, `discord`, `links`
+and `notice`, and the example's own `control`. A note goes in a page:
+
+```vue
+<DruxtExampleNote
+  match="/jsonapi/node/recipe"
+  file="pages/recipes.vue"
+  body="One request fetched every recipe. The filters work on that collection."
+/>
+```
+
 ## Colours
 
 ```js
@@ -34,6 +53,7 @@ The components this package brings don't work on Druxt 0.24 and older.
 export default {
   modules: ['druxt-site', '@druxt/example-tools'],
   druxtExample: {
+    name: 'Umami',
     colors: { bar: '#5b1a6b', barText: '#fff' },
   },
 }

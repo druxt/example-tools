@@ -229,6 +229,24 @@ test:newer-node:
     - npm test -- --coverage=false --runInBand
     - section_end "jest"
 
+# The ends of the range of Druxt in peerDependencies, which every other job has
+# the middle of. A version named here is the first of its part of the range, so
+# a change to the range is a change here and in ci.yml.
+test:druxt:
+  extends: .node
+  stage: test
+  needs: []
+  parallel:
+    matrix:
+      - DRUXT: ['0.25.0-dev.20261011015353', '1.0.0-dev.20261223010255']
+  script:
+    - section_start "druxt" "Installing druxt $DRUXT"
+    - npm install --no-save --no-audit --no-fund "druxt@$DRUXT"
+    - section_end "druxt"
+    - section_start "jest" "Running unit tests on druxt $DRUXT"
+    - npm test -- --coverage=false --runInBand
+    - section_end "jest"
+
 #
 # --- Build ---
 #
