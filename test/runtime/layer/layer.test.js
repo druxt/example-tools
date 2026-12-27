@@ -408,6 +408,8 @@ describe('Code', () => {
     expect(await isLeft({ ...small, left: 900 })).toBe(true)
     expect(await isLeft({ ...small, left: 10 })).toBe(false)
     expect(await isLeft({ ...small, left: 0, width: 1280 })).toBe(false)
+    // A wide one can't be clear of it, so it goes where it covers less.
+    expect(await isLeft({ ...small, left: 480, width: 800 })).toBe(true)
     window.innerWidth = 390
     const el = place()
     await show(partAt(el))

@@ -10,11 +10,10 @@ export const barBottom = () => {
   return bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0
 }
 
-/** Whether a part is in the right of the window, and leaves room beside it. */
+/** Whether a part has more of the window free on its left than on its right. */
 export const isRight = (el) => {
   const { left, width } = el.getBoundingClientRect()
-  const middle = left + width / 2
-  return width < window.innerWidth * 0.6 && middle > window.innerWidth / 2
+  return left > window.innerWidth - left - width
 }
 
 /** Brings a part of the page to where a panel leaves it to be seen. */
