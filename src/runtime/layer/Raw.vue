@@ -42,7 +42,7 @@
           class="druxt-example-action"
           type="button"
           :aria-label="t('copyAnswer')"
-          :aria-disabled="result.data ? null : 'true'"
+          :aria-disabled="!busy && result.data ? null : 'true'"
           @click="copy"
         >
           <DruxtExampleIcon :name="copied ? 'tick' : 'copy'" />
@@ -142,7 +142,8 @@ export default {
     },
 
     async copy() {
-      if (!this.result.data) return
+      // While it asks again, the last answer is another address's.
+      if (this.busy || !this.result.data) return
       const text = JSON.stringify(this.result.data, null, 2)
       this.copied = (await copyText(text)) ? 'copied' : 'notCopied'
       clearTimeout(this.timer)

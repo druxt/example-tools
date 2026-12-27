@@ -137,6 +137,9 @@ export default {
       this.away = (event) => {
         if (event.type === 'keydown') {
           if (event.key !== 'Escape') return
+          // The question in this menu closes first, by itself.
+          const asked = target.querySelector('.druxt-example-reset__dialog')
+          if (asked && asked.contains(event.target)) return
           event.stopPropagation()
           this.shut(true)
         } else if (!within(event.target)) this.shut()
@@ -365,12 +368,16 @@ export default {
             p.discord && { href: p.discord, title: t('discord') },
           ].filter(Boolean)
 
+          const stackblitz = !tools.canOpen && tools.stackblitz
+
           return h(
             'nav',
             {
               class: [
                 'druxt-example-bar',
-                { 'has-more': more.length || p.notice || p.reset },
+                {
+                  'has-more': more.length || stackblitz || p.notice || p.reset,
+                },
               ],
               attrs: { 'aria-label': t('bar') },
             },
@@ -453,10 +460,9 @@ export default {
                   source && item(source, 'is-folded'),
                   docs && item(docs, 'is-folded'),
                   ...more.map((one) => item(one)),
-                  tools.stackblitz &&
-                    !tools.canOpen &&
+                  stackblitz &&
                     item({
-                      href: tools.stackblitz,
+                      href: stackblitz,
                       name: 'run',
                       title: t('edit'),
                     }),

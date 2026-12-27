@@ -55,12 +55,14 @@ export default {
   data: () => ({ open: false }),
 
   computed: {
-    /** The latest logged request whose URL includes `match`. */
+    /** The latest logged request to Drupal whose URL includes `match`. */
     request: ({ match, tools }) =>
       (match &&
         [...(tools.requests || [])]
           .reverse()
-          .find((r) => r.method === 'GET' && r.url.includes(match))) ||
+          .find(
+            (r) => r.method === 'GET' && !r.elsewhere && r.url.includes(match)
+          )) ||
       null,
 
     /** What the fold-out asks Drupal for. */

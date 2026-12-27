@@ -45,8 +45,9 @@ const DruxtExampleModule = function (moduleOptions = {}) {
     ...(site.druxtExample || {}),
     ...moduleOptions,
   }
+  // The site's own files stay out of the build with the tools off.
   const file = (path, otherwise) =>
-    path
+    enabled && path
       ? nuxt.resolver.resolvePath(path)
       : resolve(__dirname, 'runtime', otherwise)
 

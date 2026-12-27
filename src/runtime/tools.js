@@ -1,7 +1,7 @@
 import Vue from 'vue'
 import { EXAMPLES, examplesFor } from './examples.js'
 import { AWAY, KEY, NO_NOTES } from './keys.js'
-import { withoutEndSlash } from './slashes.js'
+import { pathUnder, withoutEndSlash } from './slashes.js'
 import { inLanguage, mergeText, word } from './text.js'
 
 let current = null
@@ -261,13 +261,17 @@ export const useDruxtExample = () => current
 const SECRET = /token|secret|password|api[-_]?key|signature|session|jwt|^auth/i
 const JSONAPI = /^(?:fields|filter|include|page|sort)\b/
 
-const isSecret = (pair) => {
-  let name = pair.split('=')[0]
+const decoded = (text) => {
   try {
-    name = decodeURIComponent(name)
+    return decodeURIComponent(text)
   } catch (e) {
-    // Not encoded.
+    return text
   }
+}
+
+/** Whether a query's value is a credential, by its name, encoded or not. */
+export const isSecret = (pair) => {
+  const name = decoded(pair.split('=')[0])
   return SECRET.test(name) && !JSONAPI.test(name)
 }
 
@@ -283,41 +287,96 @@ export const withoutSecrets = (url) => {
   return `${path}${kept.length ? `?${kept.join('&')}` : ''}${hash || ''}`
 }
 
+// The host of an address, with any user and password before it.
+const HOST = /^(?:[a-z][a-z\d+.-]*:)?[\\/]{2}[^\\/?#]*/i
+
+const originOf = (url) => {
+  const page = typeof window === 'undefined' ? undefined : window.location.href
+  try {
+    return new URL(url || '/', page).origin
+  } catch (e) {
+    return null
+  }
+}
+
+/** Whether a request goes to the client's Drupal, and not another address. */
+const isForDrupal = ({ baseURL, url }) =>
+  !HOST.test(url || '') ||
+  (!!originOf(url) && originOf(url) === originOf(baseURL))
+
 /**
  * The path a request was made to, with its query and without its token.
  * The origin is dropped: it is Drupal's, and on a server it is an internal
- * hostname that has no place on a public page.
+ * hostname that has no place on a public page. So is the directory Drupal is
+ * in, which the client adds.
  *
  * @param {object} config - An axios request config.
  * @returns {string} The path and query.
  */
-export const cleanUrl = (config = {}) =>
-  withoutSecrets(String(config.url || '').replace(/^https?:\/\/[^/]+/, ''))
+export const cleanUrl = (config = {}) => {
+  const url = String(config.url || '')
+  const path = url.replace(HOST, '')
+  const directory = String(config.baseURL || '').replace(HOST, '')
+  const inside =
+    path !== url && isForDrupal(config) && pathUnder(path, directory)
+  return withoutSecrets(inside || path)
+}
+
+// The parts of a query that Druxt and JSON:API write.
+const KNOWN =
+  /^(?:_format|fields|filter|include|page|path|resourceVersion|sort|views-(?:argument|filter|sort))(?:\[|$)/
+
+/**
+ * Whether a request the server made can be told to the browser: one to
+ * JSON:API or for a route, with nothing in its query but their own. Another
+ * can have a credential in its path, or by a name nobody knows here.
+ */
+const isPublic = (url, endpoint) => {
+  const [path, query = ''] = url.split('#')[0].split('?')
+  const isAsked = [endpoint, '/router/translate-path'].some((one) =>
+    `${path}/`.includes(`${withoutEndSlash(one)}/`)
+  )
+  const names = query.split('&').filter(Boolean)
+  return (
+    isAsked && names.every((pair) => KNOWN.test(decoded(pair.split('=')[0])))
+  )
+}
 
 /**
  * Record every request the Druxt client makes, as facts a note can show.
- * Headers are never read: an entry has the fields it has and no more.
+ * Headers are never read: an entry has the fields it has and no more. The
+ * page has the server's entries in it, so those are the public ones alone.
  *
  * @param {object} axios - The axios instance.
  * @param {object} tools - The tools object.
- * @param {object} [settings] - `max`, how many entries to keep, and `where`
- *   the requests are made, `browser` or `server`.
+ * @param {object} [settings] - `max`, how many entries to keep, `where` the
+ *   requests are made, `browser` or `server`, and JSON:API's `endpoint`.
  */
 export const attachRequestLog = (
   axios,
   tools,
-  { max = 50, where = 'browser' } = {}
+  { endpoint = '/jsonapi', max = 50, where = 'browser' } = {}
 ) => {
   // In place, never replaced: the server hands the array itself to the Nuxt
   // payload before the page's fetch hooks run, and it is serialized after.
   const record = (config, response) => {
     const headers = (response || {}).headers || {}
+    const { params, paramsSerializer } = config
+    // The parameters an address is given apart, as the client writes them.
+    const asked = params
+      ? axios.getUri({ url: config.url, baseURL: '', params, paramsSerializer })
+      : config.url
+    const url = cleanUrl({ ...config, url: asked })
+    const isOwn = isForDrupal(config)
+    if (where === 'server' && !(isOwn && isPublic(url, endpoint))) return
     if (tools.requests.length >= max) {
       tools.requests.splice(0, tools.requests.length - max + 1)
     }
     tools.requests.push({
       method: String(config.method || 'get').toUpperCase(),
-      url: cleanUrl(config),
+      url,
+      // Not one to ask Drupal for again.
+      ...(isOwn ? {} : { elsewhere: true }),
       status: (response || {}).status || 0,
       ms: Date.now() - (config.druxtExampleStart || Date.now()),
       // Drupal's page cache answers anonymous requests, its dynamic page

@@ -8,7 +8,8 @@ const DruxtExampleRaw = () => import('../runtime/layer/Raw.vue')
 /**
  * A JSON:API response, as a tree that folds. Themed by
  * `DruxtExampleDrawerDefault`, which opens and closes it by emitting `input`
- * with `'toggle'`, and is given the response, fetched on the first open.
+ * with `'toggle'`, and is given the response, fetched on the first open. That
+ * is the one the tree shows: from this site or its Drupal, with no credential.
  *
  * @example @lang vue
  * <DruxtExampleDrawer path="/jsonapi/node/recipe?page[limit]=3" />
@@ -39,6 +40,7 @@ export default {
       this.response = null
       this.failure = ''
       this.loading = false
+      this.asked = null
     },
   },
 
@@ -52,24 +54,27 @@ export default {
     /** Fetched once, through the same client the page uses. */
     async load() {
       if (this.response || this.loading) return
-      const path = this.path
+      // An object for each request: a path can be asked for twice.
+      const asked = (this.asked = {})
       this.loading = true
+      let answer = { message: 'elsewhere' }
       try {
-        const { data } = await this.$druxt.axios.get(path, {
-          headers: { Accept: 'application/vnd.api+json' },
-        })
-        if (path === this.path) this.response = data
+        const { addressOf, ask } = await import('../runtime/ask.js')
+        const { axios } = this.$druxt
+        const { baseURL } = axios.defaults || {}
+        const address = addressOf(this.path, { base: baseURL })
+        if (address) answer = await ask(axios, address)
       } catch (e) {
-        if (path === this.path) {
-          // A site answers 503 while it installs or resets. That passes, so
-          // say so, and a second open tries again.
-          this.failure = this.t(
-            (e.response || {}).status === 503 ? 'resetting' : 'failed'
-          )
-        }
-      } finally {
-        if (path === this.path) this.loading = false
+        // The code to ask with did not load.
+        answer = { message: 'failed' }
       }
+      if (asked !== this.asked) return
+      const { data, message, ok } = answer
+      this.response = (ok && data) || null
+      // A site answers 503 while it installs or resets. That passes, so the
+      // words say so, and a second open tries again.
+      this.failure = this.response ? '' : this.t(message)
+      this.loading = false
     },
   },
 

@@ -60,4 +60,23 @@ describe('DruxtExampleViewModes', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.vm.mode).toBe('teaser')
   })
+
+  test('stays with the list as it changes', async () => {
+    const wrapper = mount(DruxtExampleViewModes, {
+      localVue,
+      propsData: { type: 'node--page', uuid: 'abc' },
+      mocks: { $fetchState: { pending: false }, $route: { meta: {} } },
+    })
+    await wrapper.vm.$options.fetch.call(wrapper.vm)
+    const shown = async (modes) => {
+      await wrapper.setProps({ modes })
+      for (let turn = 0; turn < 3; turn++) await wrapper.vm.$nextTick()
+      const entity = wrapper.find('[data-mode]')
+      return entity.exists() ? entity.attributes('data-mode') : null
+    }
+    expect(await shown(['teaser', 'card'])).toBe('card')
+    expect(await shown(['teaser'])).toBe('teaser')
+    expect(await shown([])).toBeNull()
+    expect(await shown(['card'])).toBe('card')
+  })
 })

@@ -367,6 +367,42 @@ describe('DruxtExampleBar', () => {
     expect(wrapper.vm.menu).toBeNull()
   })
 
+  test('Escape closes the question about a reset before the menu', async () => {
+    const wrapper = await mountBar(
+      createTools({ reset: { default: async () => 'Done.' } })
+    )
+    const menu = menuOf(wrapper)
+    toggle(menu, true)
+    // Nuxt runs this one's fetch too.
+    const { vm } = wrapper.findComponent({ name: 'DruxtExampleReset' })
+    await vm.$options.fetch.call(vm)
+    await settle(wrapper)
+    const reset = menu.find('.druxt-example-reset__start')
+    await reset.trigger('click')
+    await settle(wrapper)
+    await settle(wrapper)
+    const question = () => menu.find('.druxt-example-reset__dialog')
+    await question().trigger('keydown', { key: 'Escape' })
+    await settle(wrapper)
+    await settle(wrapper)
+    expect(question().exists()).toBe(false)
+    expect(menu.element.open).toBe(true)
+    await reset.trigger('keydown', { key: 'Escape' })
+    expect(menu.element.open).toBe(false)
+  })
+
+  test('keeps the menu on a wide window for StackBlitz alone', async () => {
+    const more = async (options) =>
+      (await mountBar(createTools({ examples: false, ...options })))
+        .find('nav')
+        .classes('has-more')
+    const stackblitz = 'https://example.com/edit'
+    expect(await more({ stackblitz })).toBe(true)
+    // Where the code can be opened, there is no such link.
+    expect(await more({ stackblitz, canOpen: true })).toBe(false)
+    expect(await more({})).toBe(false)
+  })
+
   test("closes the menu as the site goes to a link's page", async () => {
     const tools = createTools({
       links: [{ title: 'Explorer', to: '/explorer' }],

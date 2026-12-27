@@ -46,4 +46,12 @@ describe('tools.examples', () => {
     ])
     expect(createTools({ examples: false }).examples()).toEqual([])
   })
+
+  test('finds the current one by its title in any language', () => {
+    const examples = [one, { id: 'b', title: 'Two', href: '/b' }]
+    for (const name of ['One', 'Uno']) {
+      const tools = createTools({ examples, lang: 'es', name })
+      expect(shown(tools.examples())).toEqual(['a, here', 'b'])
+    }
+  })
 })

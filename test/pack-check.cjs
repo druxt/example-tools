@@ -27,8 +27,8 @@ const own = Object.values(plugin.options).filter(
   (value) => value !== runtime && typeof value === 'string'
 )
 const inPlugin = readFileSync(plugin.src, 'utf8')
-  .match(/<%= options\.runtime %>\/[\w./-]+/g)
-  .map((path) => join(runtime, path.split('%>/')[1]))
+  .match(/\$\{options\.runtime\}\/[\w./-]+/g)
+  .map((path) => join(runtime, path.split('}/')[1]))
 const components = readdirSync(dirs[0].path)
   .filter((name) => name.endsWith('.vue'))
   .map((name) => join(dirs[0].path, name))

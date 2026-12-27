@@ -39,6 +39,12 @@ export const EXAMPLES = [
 const same = (one, two) =>
   !!one && String(one).toLowerCase() === String(two || '').toLowerCase()
 
+// A title can be one for each language, and the name is in any of them.
+const isCalled = (title, name) =>
+  (title && typeof title === 'object' ? Object.values(title) : [title]).some(
+    (one) => same(one, name)
+  )
+
 /**
  * The examples to show in the bar, with the current one marked.
  *
@@ -50,7 +56,9 @@ export const examplesFor = (examples, { id, name }) => {
   const all = examples
     .map((one) => ({
       ...one,
-      on: id ? same(one.id, id) : same(one.id, name) || same(one.title, name),
+      on: id
+        ? same(one.id, id)
+        : same(one.id, name) || isCalled(one.title, name),
     }))
     .filter(({ href, on }) => href || on)
   return all.some(({ on }) => !on) ? all : []

@@ -284,6 +284,14 @@ describe('cleanUrl', () => {
     )
   })
 
+  test.each(['HTTPS://', '//', 'https://', '\\\\'])(
+    'drops the user and password after %s',
+    (scheme) => {
+      const url = `${scheme}reader:abc@api.example.com/jsonapi?sort=title`
+      expect(cleanUrl({ url })).toBe('/jsonapi?sort=title')
+    }
+  )
+
   test('keeps the path and query, drops the origin and access_token', () => {
     expect(
       cleanUrl({
@@ -340,10 +348,10 @@ describe('attachRequestLog', () => {
     const server = createTools({})
     const serverAxios = fakeAxios()
     attachRequestLog(serverAxios, server, { where: 'server' })
-    await serverAxios.run({ url: '/s' }, { status: 200, headers: {} })
+    await serverAxios.run({ url: '/jsonapi/s' }, { status: 200, headers: {} })
     expect(server.requests[0].where).toBe('server')
     const tools = createTools({ requests: server.requests })
-    expect(tools.requests.map((r) => r.url)).toEqual(['/s'])
+    expect(tools.requests.map((r) => r.url)).toEqual(['/jsonapi/s'])
     const axios = fakeAxios()
     attachRequestLog(axios, tools, { max: 2 })
     await axios.fail({ method: 'get', url: '/a' }, notFound())
@@ -367,5 +375,55 @@ describe('attachRequestLog', () => {
     // An error with no config, such as a cancelled request, is passed on.
     await axios.failRaw(new Error('cancelled'))
     expect(tools.requests).toHaveLength(2)
+  })
+
+  test('tells the browser only what the server asked Drupal for in the open', async () => {
+    const tools = createTools({})
+    const axios = fakeAxios()
+    attachRequestLog(axios, tools, { endpoint: '/api', where: 'server' })
+    const baseURL = 'http://cms.example.com/cms'
+    const limit = encodeURIComponent('page[limit]')
+    const recipes = `/es/api/node/recipe?${limit}=3&views-filter[a]=b`
+    for (const url of [
+      recipes,
+      '/router/translate-path?path=/en',
+      'http://cms.example.com/cms/api/node/page?access_token=abc',
+      // Not a part of the page.
+      '/reset/abc',
+      '/apis/abc',
+      '/api/node/page?key=abc',
+      'http://other.example.com/api/node/page',
+    ]) {
+      await axios.run({ baseURL, url }, { status: 200 })
+    }
+    expect(tools.requests.map(({ url }) => url)).toEqual([
+      recipes,
+      '/router/translate-path?path=/en',
+      '/api/node/page',
+    ])
+    expect(JSON.stringify(tools.requests)).not.toMatch(/abc|example/)
+  })
+
+  test('has the parameters given apart, and marks what is not for Drupal', async () => {
+    const tools = createTools({})
+    const axios = Object.assign(fakeAxios(), {
+      getUri: jest.fn(({ params, url }) => `${url}?sort=${params.sort}`),
+    })
+    attachRequestLog(axios, tools)
+    const baseURL = 'https://api.example.com'
+    const sort = { url: '/jsonapi/a', params: { sort: 'title' } }
+    await axios.run({ baseURL, ...sort }, { status: 200 })
+    await axios.run({ baseURL, url: '/jsonapi/b' }, { status: 200 })
+    await axios.run(
+      { baseURL, url: `${window.location.origin}/jsonapi/c` },
+      { status: 200 }
+    )
+    await axios.run({ baseURL, url: 'https://[' }, { status: 200 })
+    expect(tools.requests.map((r) => [r.url, !!r.elsewhere])).toEqual([
+      ['/jsonapi/a?sort=title', false],
+      ['/jsonapi/b', false],
+      ['/jsonapi/c', true],
+      ['', true],
+    ])
   })
 })

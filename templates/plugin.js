@@ -1,11 +1,11 @@
 import Vue from 'vue'
-import { attachRequestLog, createTools } from '<%= options.runtime %>/tools.js'
-import control from '<%= options.control %>'
-import language from '<%= options.language %>'
-import * as reset from '<%= options.reset %>'
-import status from '<%= options.status %>'
-import steps from '<%= options.steps %>'
-import text from '<%= options.text %>'
+import { attachRequestLog, createTools } from <%= JSON.stringify(`${options.runtime}/tools.js`) %>
+import control from <%= JSON.stringify(options.control) %>
+import language from <%= JSON.stringify(options.language) %>
+import * as reset from <%= JSON.stringify(options.reset) %>
+import status from <%= JSON.stringify(options.status) %>
+import steps from <%= JSON.stringify(options.steps) %>
+import text from <%= JSON.stringify(options.text) %>
 
 const options = <%= JSON.stringify(options.tools) %>
 
@@ -22,6 +22,7 @@ export default (context, inject) => {
 
   if (context.$druxt && context.$druxt.axios) {
     attachRequestLog(context.$druxt.axios, tools, {
+      endpoint: (context.$druxt.options || {}).endpoint,
       where: server ? 'server' : 'browser',
     })
   }

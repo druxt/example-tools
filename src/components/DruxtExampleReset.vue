@@ -54,7 +54,10 @@ export default {
       if (el) el.focus()
     },
 
+    /** Only what was asked, once, and by a visitor who still may. */
     async confirm() {
+      const { available, busy, message, open } = this
+      if (!open || !available || busy || message) return
       this.busy = true
       try {
         const result = await this.$druxtExample.reset()
@@ -113,9 +116,9 @@ export default {
                     },
                     on: {
                       keydown: (event) => {
-                        if (event.key !== 'Escape' || p.busy) return
+                        if (event.key !== 'Escape') return
                         event.stopPropagation()
-                        this.cancel()
+                        if (!p.busy) this.cancel()
                       },
                     },
                   },

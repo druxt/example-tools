@@ -173,6 +173,14 @@ describe('Raw', () => {
       await settle()
       expect(wrapper.text()).toContain('Is it running?')
       await copy.trigger('click')
+      // The last answer is not the one to the address it now asks for.
+      get.mockResolvedValue({ data: { data: { id: 'a' } }, status: 200 })
+      await button(wrapper, 'Run again').trigger('click')
+      await settle()
+      get.mockReturnValue(new Promise(() => {}))
+      await wrapper.setProps({ path: '/jsonapi/b' })
+      expect(copy.attributes('aria-disabled')).toBe('true')
+      await copy.trigger('click')
       expect(writeText).toHaveBeenCalledTimes(2)
     } finally {
       delete navigator.clipboard

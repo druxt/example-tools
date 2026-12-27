@@ -24,6 +24,23 @@ describe('addressOf', () => {
     expect(
       of('https://api.example.com/jsonapi', 'https://api.example.com')
     ).toMatchObject({ request: '/jsonapi' })
+    // A whole address has Drupal's directory in it already.
+    expect(
+      of(
+        'https://api.example.com/drupal/jsonapi',
+        'https://api.example.com/drupal/'
+      )
+    ).toMatchObject({
+      request: '/jsonapi',
+      href: 'https://api.example.com/drupal/jsonapi',
+      path: '/jsonapi',
+    })
+    expect(
+      of('https://api.example.com/other', 'https://api.example.com/drupal')
+    ).toMatchObject({
+      request: 'https://api.example.com/other',
+      href: 'https://api.example.com/other',
+    })
     // This site's own, where its Drupal is somewhere else.
     expect(
       of('https://shop.example.com/jsonapi', 'https://api.example.com')
@@ -60,6 +77,7 @@ describe('addressOf', () => {
 })
 
 test('scrub takes the credentials out of an answer, and leaves the rest', () => {
+  const encoded = 'access_token'.replace('_', '%5F')
   const link = 'https://api.example.com/jsonapi?include=uid&access_token=abc#x'
   const answer = {
     data: [
@@ -68,7 +86,13 @@ test('scrub takes the credentials out of an answer, and leaves the rest', () => 
     links: { self: { href: link } },
     text: '<a href="/x?a=1&amp;session=abc">',
     csrf_token: 'abc',
-    password: ['kept as it is no text'],
+    password: ['abc'],
+    api_key: 'abc',
+    accessToken: { value: 'abc' },
+    encoded: `/jsonapi?${encoded}=abc&filter[token]=kept`,
+    secret: null,
+    has_password: true,
+    tokens: 2,
     count: 2,
   }
   const clean = scrub(answer)
@@ -81,7 +105,13 @@ test('scrub takes the credentials out of an answer, and leaves the rest', () => 
       },
     },
     csrf_token: '…',
-    password: answer.password,
+    password: '…',
+    api_key: '…',
+    accessToken: '…',
+    encoded: `/jsonapi?${encoded}=…&filter[token]=kept`,
+    secret: null,
+    has_password: true,
+    tokens: 2,
     count: 2,
   })
 })

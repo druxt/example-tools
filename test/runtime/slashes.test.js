@@ -1,4 +1,4 @@
-import { withoutEndSlash } from '../../src/runtime/slashes'
+import { pathUnder, withoutEndSlash } from '../../src/runtime/slashes'
 
 describe('withoutEndSlash', () => {
   test('takes the slashes off the end, and leaves the others', () => {
@@ -9,4 +9,11 @@ describe('withoutEndSlash', () => {
     expect(withoutEndSlash('//')).toBe('')
     expect(withoutEndSlash('')).toBe('')
   })
+})
+
+test('pathUnder is the rest of a path in a directory, or null', () => {
+  expect(pathUnder('/drupal/jsonapi', '/drupal/')).toBe('/jsonapi')
+  expect(pathUnder('/drupal', '/drupal')).toBe('/')
+  expect(pathUnder('/drupal-two/jsonapi', '/drupal')).toBeNull()
+  expect(pathUnder('/jsonapi', '/')).toBe('/jsonapi')
 })

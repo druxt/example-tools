@@ -1,11 +1,14 @@
-import { withoutEndSlash } from './slashes.js'
-import { withoutSecrets } from './tools.js'
+import { pathUnder, withoutEndSlash } from './slashes.js'
+import { isSecret, withoutSecrets } from './tools.js'
 
 // A credential in the middle of a text, such as a link in Drupal's answer
 // that repeats the query it was asked with.
-const IN_TEXT =
-  /([?&](?:amp;)?[\w.-]*(?:token|secret|password|api[-_]?key|signature|session|jwt)[\w.-]*=)[^&#"'\s<]*/gi
-const NAMED = /^(?:[\w-]*_)?(?:token|secret|password|pass)$/i
+const IN_TEXT = /([?&](?:amp;)?)([^=?&#"'\s<>]+=)[^&#"'\s<]*/gi
+// A field of its own, in either way to write a name of more than one word.
+const NAMED =
+  /(?:^|[_-])(?:token|secret|password|pass|jwt|(?:api|access|private)[_-]?key)$/i
+const isNamed = (key) => NAMED.test(key.replace(/([a-z\d])([A-Z])/g, '$1_$2'))
+const isSet = (value) => value !== null && typeof value !== 'boolean'
 
 /** Why there is nothing to show, by the status Drupal answered with. */
 const REASONS = {
@@ -45,24 +48,33 @@ export const addressOf = (
   }
   if (![drupal.origin, site.origin].includes(url.origin)) return null
   const pathname = url.pathname.replace(/^\/{2,}/, '/')
-  const asked = withoutSecrets(pathname + url.search)
+  const isAtDrupal = url.origin === drupal.origin
+  // A whole address has Drupal's own directory in it. A path is within it.
+  const isWhole = /^(?:[a-z][a-z\d+.-]*:|[\\/]{2})/i.test(path)
+  const inside = isAtDrupal && isWhole && pathUnder(pathname, drupal.pathname)
+  const short = inside || pathname
+  const asked = withoutSecrets(short + url.search)
   const { search } = new URL(asked, site)
   const under = withoutEndSlash(drupal.pathname)
-  const parts = { path: pathname, query: [...new URLSearchParams(search)] }
-  return url.origin === drupal.origin
+  const parts = { path: short, query: [...new URLSearchParams(search)] }
+  return isAtDrupal && (inside || !isWhole)
     ? { ...parts, request: asked, href: drupal.origin + under + asked }
     : { ...parts, request: url.origin + asked, href: url.origin + asked }
 }
 
 /** A JSON value with no credential in it, whatever its shape. */
 export const scrub = (value) => {
-  if (typeof value === 'string') return value.replace(IN_TEXT, '$1…')
+  if (typeof value === 'string') {
+    return value.replace(IN_TEXT, (all, mark, name) =>
+      isSecret(name) ? `${mark}${name}…` : all
+    )
+  }
   if (Array.isArray(value)) return value.map(scrub)
   if (!value || typeof value !== 'object') return value
   return Object.fromEntries(
     Object.entries(value).map(([key, one]) => [
       key,
-      NAMED.test(key) && typeof one === 'string' ? '…' : scrub(one),
+      isNamed(key) && isSet(one) ? '…' : scrub(one),
     ])
   )
 }

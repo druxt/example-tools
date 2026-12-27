@@ -131,4 +131,36 @@ describe('DruxtExampleReset', () => {
     expect(wrapper.vm.message).toBe('Done.')
     expect(wrapper.vm.model).toBeNull()
   })
+
+  test('a theme resets only what it asked first, and once', async () => {
+    let finish
+    let may = true
+    const reset = jest.fn(() => new Promise((resolve) => (finish = resolve)))
+    const wrapper = mountReset(
+      createTools({ reset: { default: reset, available: () => may } })
+    )
+    wrapper.vm.$druxtExample.isReady = true
+    await wrapper.vm.$options.fetch.call(wrapper.vm)
+    const send = async (action) => {
+      wrapper.vm.model = action
+      await settle(wrapper)
+    }
+    await send('confirm')
+    expect(reset).not.toHaveBeenCalled()
+    await send('start')
+    may = false
+    wrapper.vm.$druxtExample.moved()
+    await send('confirm')
+    expect(reset).not.toHaveBeenCalled()
+    may = true
+    wrapper.vm.$druxtExample.moved()
+    await send('confirm')
+    await send('confirm')
+    expect(reset).toHaveBeenCalledTimes(1)
+    finish('Done.')
+    await settle(wrapper)
+    await send('confirm')
+    expect(reset).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.busy).toBe(false)
+  })
 })

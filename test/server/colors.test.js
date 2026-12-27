@@ -63,6 +63,10 @@ describe('faintColors', () => {
     expect(faint.join()).toContain('quiet text on bar')
     expect(faint.join()).not.toContain('accent')
     expect(faintColors({ bar: 'navy' })).toEqual([])
+    // The quiet text has nothing of the button's in it.
+    expect(
+      faintColors({ bar: '#666', barText: '#fff', button: 'lime' })
+    ).toEqual([expect.stringMatching(/^quiet text on bar: 4\.\d\d to 1$/)])
   })
 
   test('has the same defaults as the styles', () => {

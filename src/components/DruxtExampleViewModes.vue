@@ -24,9 +24,14 @@ export default {
     modes: { type: Array, default: () => ['card', 'teaser'] },
   },
 
-  data: ({ modes }) => ({ mode: modes[0] }),
+  data: ({ modes }) => ({ mode: modes[0] || '' }),
 
   watch: {
+    // The one that shows stays, while it is still on the list.
+    modes(modes) {
+      if (!modes.includes(this.mode)) this.mode = modes[0] || ''
+    },
+
     // The theme's choice, over the v-model channel every DruxtModule has.
     model(mode) {
       if (!mode) return
@@ -75,10 +80,11 @@ export default {
                 )
               )
             ),
-            h('DruxtEntity', {
-              key: p.mode,
-              props: { type: p.type, uuid: p.uuid, mode: p.mode },
-            }),
+            p.mode &&
+              h('DruxtEntity', {
+                key: p.mode,
+                props: { type: p.type, uuid: p.uuid, mode: p.mode },
+              }),
           ]),
       }
     },

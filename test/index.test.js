@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs'
 import { resolve } from 'path'
 import NuxtModule from '../src/index.js'
 
@@ -138,8 +139,27 @@ describe('@druxt/example-tools module', () => {
     warn.mockRestore()
   })
 
+  test('writes its imports for any path', () => {
+    const source = readFileSync(
+      resolve(__dirname, '../templates/plugin.js'),
+      'utf8'
+    )
+    const [{ options }] = install().plugins
+    const steps = "C:\\new\\O'Neil\\steps.js"
+    // As Nuxt fills it in.
+    const plugin = source.replace(/<%=(.+?)%>/g, (all, code) =>
+      // eslint-disable-next-line no-new-func
+      new Function('options', `return ${code}`)({ ...options, steps })
+    )
+    expect(plugin).toContain(`import steps from ${JSON.stringify(steps)}`)
+    expect(plugin).toContain(`${JSON.stringify(options.runtime).slice(0, -1)}/`)
+  })
+
   test('leaves the site alone when it is off, with components that draw nothing', () => {
-    const off = install({ dev: true, druxtExample: false })
+    const reset = '~/example/reset.js'
+    const off = install({ dev: true, druxtExample: false }, { reset })
+    // The site's own file is not loaded, as it could be one that is not there.
+    expect(off.plugins[0].options.reset).toContain('no-reset.js')
     expect(off.plugins[0].options.tools.enabled).toBe(false)
     expect(off.hooks).toHaveProperty(['components:dirs'])
     expect(off.site.head).toBeUndefined()

@@ -86,13 +86,15 @@ export const faintColors = (colors = {}) => {
     all[text],
     all[ground],
   ])
+  // As the stylesheet mixes them: a pressed button, and the quieter words.
   if (bar && barText && button) {
-    // As the stylesheet mixes them: a pressed button, and the quieter words.
     checks.push([
       'barText on a pressed button',
       barText,
       mix(button, bar, 0.24),
     ])
+  }
+  if (bar && barText) {
     checks.push(['quiet text on bar', mix(barText, bar, 0.75), bar])
   }
   return checks
