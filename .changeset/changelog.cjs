@@ -183,7 +183,8 @@ const rewrite = (summary, env = {}) => {
   }
 
   const verb = text.match(/^([A-Za-z]+)\b/)
-  if (verb && VERBS[verb[1].toLowerCase()]) {
+  // Its own words only: `constructor` is on every object.
+  if (verb && Object.hasOwn(VERBS, verb[1].toLowerCase())) {
     text = VERBS[verb[1].toLowerCase()] + text.slice(verb[1].length)
   } else {
     text = text.charAt(0).toUpperCase() + text.slice(1)

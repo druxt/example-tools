@@ -56,7 +56,7 @@ or generator.
 
 ## Changesets
 
-Add a changeset for a change that an example site would notice:
+A change to the package needs a changeset. One to the tooling alone doesn't:
 
 ```bash
 npm run changeset

@@ -66,7 +66,9 @@ publishes to `latest`.
 `npm run release:check` refuses:
 
 - a dependency that resolves only on the author's machine
-- a version npm already has, or one that isn't above the published one
+- a version npm already has
+- a version that isn't above the highest stable one npm has in the same major.
+  A prerelease is compared by its numbers alone, never with another prerelease
 - a `files` entry the build didn't fill
 
 Building and publishing are separate jobs. The first builds and packs the
@@ -74,7 +76,8 @@ package with no way to reach npm. The second has that right, and runs nothing
 from the repository. It publishes the packed tarball.
 
 A pull request that changes the release tooling runs the first job as a
-rehearsal, and attaches the tarball to the run.
+rehearsal, and attaches the tarball to the run. With no changeset pending it packs
+the version as it is, and doesn't compare that with npm.
 
 ## Running a release again
 

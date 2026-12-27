@@ -110,23 +110,45 @@ jobs:
             echo "No changeset releases the package, so there is no snapshot." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # A push packs a snapshot or nothing. A pull request is the rehearsal, so
+      # with no snapshot it packs the version as it is. The dev job doesn't run
+      # there, and reads only the version above.
+      - name: Choose what to pack
+        id: pack
+        env:
+          VERSION: ${{ steps.snapshot.outputs.version }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -n "$VERSION" ] || [ "$EVENT" = pull_request ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build
-        if: steps.snapshot.outputs.version != ''
+        if: steps.pack.outputs.ready == 'true'
         run: npm run build
 
+      # npm can have a version that no changeset moved, so the rehearsal of one
+      # leaves npm out of the check.
       - name: Check the release
-        if: steps.snapshot.outputs.version != ''
-        run: npm run release:check
+        if: steps.pack.outputs.ready == 'true'
+        env:
+          VERSION: ${{ steps.snapshot.outputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            npm run release:check
+          else
+            npm run release:check -- --offline
+          fi
 
       - name: Pack the tarball
-        if: steps.snapshot.outputs.version != ''
+        if: steps.pack.outputs.ready == 'true'
         run: |
           mkdir dev-package
           npm pack --pack-destination dev-package
           echo "Packed $(node -p "require('./package.json').version")" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
-        if: steps.snapshot.outputs.version != ''
+        if: steps.pack.outputs.ready == 'true'
         with:
           name: dev-package
           path: dev-package

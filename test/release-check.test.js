@@ -61,9 +61,25 @@ describe('release-check', () => {
     expect(result.out).toContain('does not resolve from npm')
   })
 
-  test('refuses an invalid version', () => {
-    write({ name: 'x', version: '1.0' })
-    expect(run('--skip-files').out).toContain('is not a valid version')
+  test.each(['1.0', 'v1.0.0', '01.0.0', '1.0.0-alpha..1', '1.0.0-alpha.01'])(
+    'refuses %s, which is not a version',
+    (version) => {
+      write({ name: 'x', version })
+      const result = run('--skip-files')
+      expect(result.status).toBe(1)
+      expect(result.out).toContain('is not a valid version')
+    }
+  )
+
+  test('takes build metadata, which npm leaves out of a version', () => {
+    write({ name: 'x', version: '1.0.0+build.1' })
+    expect(run('--skip-files').status).toBe(0)
+    write(
+      { name: 'x', version: '1.0.0-alpha.1+build.1' },
+      { latest: '1.0.0-alpha.1', versions: ['1.0.0-alpha.1'] }
+    )
+    expect(run('--skip-files').out).toContain('is already published')
+    expect(run('--unpublished').out).toBe('')
   })
 
   test('refuses a version below the published one', () => {

@@ -39,7 +39,9 @@ const UNPUBLISHABLE =
 // way: `~1.2.3` has no slash after the tilde.
 const LOCAL_PATH = /^(?:\.{1,2}\/|~\/|\/|[A-Za-z]:[\\/])/
 const REGISTRY_TIMEOUT = 15000
-const VERSION = /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/
+// The pattern semver.org gives for a version, build metadata included.
+const VERSION =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/
 
 /**
  * Splits a version into its numeric core and whether it is a prerelease.
@@ -55,6 +57,9 @@ export function parseVersion(version) {
     prerelease: Boolean(match[4]),
   }
 }
+
+// The version as npm holds it, which is without its build metadata.
+const onNpm = (version) => version.split('+')[0]
 
 // Compares two numeric cores: negative, zero or positive, as a sort would.
 const compareCores = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
@@ -124,7 +129,7 @@ export function checkManifest({ manifest, dir, record, files = true }) {
     // A version npm already holds is immutable there: the publish fails. The
     // comparison below cannot stand in for this, because a republish of the
     // highest release does rise above every other one.
-    if (record.versions.includes(manifest.version)) {
+    if (record.versions.includes(onNpm(manifest.version))) {
       problems.push(`${manifest.version} is already published.`)
     } else {
       const top = highestStableOfMajor(record.versions, parsed.core[0])
@@ -239,7 +244,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (record === undefined) {
       throw new Error('--unpublished needs the registry, so not --offline.')
     }
-    if (!record || !record.versions.includes(manifest.version)) {
+    if (!record || !record.versions.includes(onNpm(manifest.version))) {
       console.log(`${manifest.name}@${manifest.version}`)
     }
     return
