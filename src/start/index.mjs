@@ -21,10 +21,13 @@ const MOCK_PORT = 3005
  * @param {Record<string, string | undefined>} env - The environment.
  * @returns {string} DRUXT_BASE_URL with no slash at its end, or nothing.
  */
-export const drupalOf = (env) =>
-  String(env.DRUXT_BASE_URL || '')
-    .trim()
-    .replace(/\/+$/, '')
+export const drupalOf = (env) => {
+  const url = String(env.DRUXT_BASE_URL || '').trim()
+  // Counted back, as a pattern for this is slow on a long run of slashes.
+  let end = url.length
+  while (url[end - 1] === '/') end--
+  return url.slice(0, end)
+}
 
 /**
  * The backend the site reads: the Drupal that is named, or the mock.

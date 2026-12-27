@@ -153,6 +153,7 @@ describe('drupalOf', () => {
 
   test('is nothing when the variable is empty or missing', () => {
     expect(drupalOf({})).toBe('')
+    expect(drupalOf({ DRUXT_BASE_URL: '//' })).toBe('')
     expect(drupalOf({ DRUXT_BASE_URL: '  ' })).toBe('')
   })
 })
