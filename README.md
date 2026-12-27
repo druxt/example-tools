@@ -185,8 +185,8 @@ session. It shows at every width, so keep it under about 110 pixels.
 
 ## Try it
 
-The steps are a list, in the file `steps` names. One shows at a time, and the panel
-starts closed.
+The steps are a list, in the file `steps` names. One shows at a time. The panel
+starts closed for a new visitor, and after that as they left it.
 
 ```json
 [
@@ -258,8 +258,9 @@ size, and the answer as a tree that folds.
 - It uses that client, so a header the site adds in an interceptor is sent. No
   header is shown, and **Open** is left out when there was one, since a new tab
   can't send it.
-- Credentials in the address, and in the links of an answer, are left out of what
-  is shown, copied and opened.
+- Credentials in the address are left out of what is shown, copied and opened. Those
+  in the links of an answer are left out of what is shown and copied. **Open** goes
+  to Drupal, and shows its answer as it is.
 
 ## The components
 
@@ -356,7 +357,8 @@ Every request the Druxt client makes is recorded as method, URL, status,
 duration, where it was made (`server` or `browser`) and Drupal's
 `X-Drupal-Cache` header. No request header and no cookie is read. A query value
 whose name says it is a credential, such as `access_token`, is removed from the
-URL before it is kept.
+URL before it is kept. JSON:API's own parameters stay whatever they name, so don't
+put a credential in a `filter`.
 
 The requests a page's server render made travel to the browser in the Nuxt
 payload, so a note can name a request the page never had to repeat. Those are

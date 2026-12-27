@@ -86,8 +86,9 @@ the version as it is, and doesn't compare that with npm.
 Rerun **all** jobs, not only the failed one. The `pack` job chooses the
 dist-tag, so a rerun of the failed job alone keeps the old choice.
 
-A rerun can't publish an alpha once a newer one has `next`. It stops, and the
-newer alpha has the same changes.
+A rerun can't publish an alpha once a newer one of the same major has its tag. It
+stops, and the newer alpha has the same changes. Once a newer major has `next`, an
+older one uses its own tag, such as `next-1`.
 
 A version is released once npm has it and its GitHub Release exists. If a run
 stops between the two, the rerun skips the publish and creates the Release.

@@ -279,9 +279,21 @@ export const isSecret = (pair) => {
   return SECRET.test(name) && !JSONAPI.test(name)
 }
 
+// Where an address names its host. Two slashes further on, after a part of a
+// path, are the path's own.
+const AUTHORITY = /(^|[:=?#,|([{"'\s<>])\/\/([^/?#"'\s<>]+)/g
+
 /** A text whose addresses have no user and password before the host. */
 export const withoutLogin = (text) =>
-  text.replace(/(\/\/)[^/?#"'\s<>]*@/g, '$1')
+  text.replace(AUTHORITY, (all, before, rest, at) => {
+    const query = text.lastIndexOf('?', at)
+    const isInQuery = query >= 0 && !/["'\s<>]/.test(text.slice(query, at))
+    // An address that is a query's value ends where the next one starts.
+    const end = isInQuery ? rest.search(/&[^=&]*=/) : -1
+    const authority = end < 0 ? rest : rest.slice(0, end)
+    const host = authority.slice(authority.lastIndexOf('@') + 1)
+    return `${before}//${host}${rest.slice(authority.length)}`
+  })
 
 /**
  * A query's value, cleaned of what an address inside it has. It keeps the way

@@ -146,6 +146,22 @@ test('scrub takes the login out of a link', () => {
   expect(scrub(page)).toBe(page)
 })
 
+test('takes a login out of an address, and not what is around it', () => {
+  const secret =
+    '/jsonapi?next=https://example.com&password=user@end.example.com'
+  expect(scrub(secret)).toBe('/jsonapi?next=https://example.com&password=…')
+  const other = '/jsonapi?next=https://example.com&mail=me@example.org'
+  expect(scrub(other)).toBe(other)
+  const path = 'https://example.com/a//ana@example.org'
+  expect(scrub(path)).toBe(path)
+  expect(scrub('/jsonapi?next=//ana:p&ss@example.com&a=b@c')).toBe(
+    '/jsonapi?next=//example.com&a=b@c'
+  )
+  expect(scrub('Is it here? "https://ana:p&a=b@example.com"')).toBe(
+    'Is it here? "https://example.com"'
+  )
+})
+
 test('sizeOf is in the unit that suits', () => {
   expect([12, 51200, 2.34e6].map(sizeOf)).toEqual(['12 B', '51 KB', '2.3 MB'])
 })
