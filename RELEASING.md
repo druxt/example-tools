@@ -25,7 +25,9 @@ the tooling doesn't.
 ## Development versions
 
 A push to `1.0.x` that adds or edits a changeset cuts a snapshot. It has every
-change that no alpha has yet. Nothing is committed, and no git tag is made.
+change that no alpha has yet. Nothing is committed, and no git tag is made. An
+edit to a changeset that an alpha has cuts none, so give a new change a new
+changeset.
 
 ```bash
 npm install --save-exact @druxt/example-tools@dev
@@ -100,6 +102,10 @@ the setup is done, the workflow stops after packing.
    ```bash
    npm publish ./druxt-example-tools-<version>.tgz --tag dev --access public
    ```
+
+   GitHub keeps the artifact for seven days. If it is gone, rerun all jobs of
+   an earlier run that had it. With no such run, pack one yourself from a clean
+   checkout of `1.0.x`: `npm ci`, `npm run build`, then `npm pack`.
 
    npm gives the first version of a package the `latest` tag too, whatever
    `--tag` says. After the first alpha, move it:
