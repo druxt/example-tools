@@ -1,5 +1,5 @@
 import { pathUnder, withoutEndSlash } from './slashes.js'
-import { insideValue, isSecret, withoutSecrets } from './tools.js'
+import { insideValue, isSecret, withoutLogin, withoutSecrets } from './tools.js'
 
 // A credential in the middle of a text, such as a link in Drupal's answer
 // that repeats the query it was asked with.
@@ -66,7 +66,7 @@ export const addressOf = (
 /** A JSON value with no credential in it, whatever its shape. */
 export const scrub = (value) => {
   if (typeof value === 'string') {
-    return value.replace(
+    return withoutLogin(value).replace(
       IN_TEXT,
       (all, mark, name, given) =>
         mark + name + (isSecret(name) ? '…' : insideValue(given, scrub))

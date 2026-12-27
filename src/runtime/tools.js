@@ -279,6 +279,10 @@ export const isSecret = (pair) => {
   return SECRET.test(name) && !JSONAPI.test(name)
 }
 
+/** A text whose addresses have no user and password before the host. */
+export const withoutLogin = (text) =>
+  text.replace(/(\/\/)[^/?#"'\s<>]*@/g, '$1')
+
 /**
  * A query's value, cleaned of what an address inside it has. It keeps the way
  * it was written, and is untouched where there was nothing to clean.
@@ -289,7 +293,7 @@ export const isSecret = (pair) => {
  */
 export const insideValue = (value, clean) => {
   const inner = decoded(value)
-  if (!/[?&]/.test(inner)) return value
+  if (!/[?&]|\/\//.test(inner)) return value
   const cleaned = clean(inner)
   if (cleaned === inner) return value
   return inner === value ? cleaned : encodeURIComponent(cleaned)
@@ -298,7 +302,8 @@ export const insideValue = (value, clean) => {
 // Only an address with a credential in it is written again.
 const withoutInner = (pair) => {
   const at = pair.indexOf('=') + 1
-  const clean = (inner) => {
+  const clean = (given) => {
+    const inner = withoutLogin(given)
     const [, query = ''] = inner.split(/\?(.*)/s)
     const pairs = query.split('&')
     return pairs.some((one) => isSecret(one) || withoutInner(one) !== one)
