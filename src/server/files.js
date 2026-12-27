@@ -5,9 +5,10 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
+  realpathSync,
   statSync,
 } from 'fs'
-import { dirname, join } from 'path'
+import { dirname, join, relative, resolve, sep } from 'path'
 
 // The example's own code, by its path from the application's directory. No
 // part of the path starts with a dot, so neither `..` nor `.env` is one, and
@@ -16,6 +17,30 @@ const FILE =
   /^(?:[\w@[\]-][\w@.[\]-]*\/)*[\w@[\]-][\w@.[\]-]*\.(?:vue|js|mjs|ts|css|less|sass|scss|json)$/
 const NOT = /(?:^|\/)(?:node_modules|dist|package-lock\.json)(?:\/|$)/
 
+const isCode = (path) => FILE.test(path) && !NOT.test(path)
+
+/**
+ * Where one of the example's own files is. A link is followed, and what it
+ * leads to has to be the example's own code as well.
+ *
+ * @param {string} root - The application's directory.
+ * @param {string|null} file - The path, from that directory.
+ * @returns {string} The file's full path, or nothing for any other.
+ */
+const find = (root, file) => {
+  if (!file || !isCode(file)) return ''
+  try {
+    const base = realpathSync(root)
+    const path = resolve(base, file)
+    const real = path.startsWith(base + sep) ? realpathSync(path) : ''
+    if (!real.startsWith(base + sep)) return ''
+    if (!isCode(relative(base, real).split(sep).join('/'))) return ''
+    return statSync(real).isFile() ? real : ''
+  } catch (e) {
+    return ''
+  }
+}
+
 /**
  * Whether a file is one the example shows: its own code, and there.
  *
@@ -23,14 +48,7 @@ const NOT = /(?:^|\/)(?:node_modules|dist|package-lock\.json)(?:\/|$)/
  * @param {string|null} file - The path, from that directory.
  * @returns {boolean} True for a file to show.
  */
-export const isShown = (root, file) => {
-  if (!file || !FILE.test(file) || NOT.test(file)) return false
-  try {
-    return statSync(join(root, file)).isFile()
-  } catch (e) {
-    return false
-  }
-}
+export const isShown = (root, file) => !!find(root, file)
 
 /**
  * Answers with one of the example's own files, as text.
@@ -45,13 +63,14 @@ export const reader = (root) => (req, res) => {
   } catch (e) {
     // Not a path.
   }
-  if (!isShown(root, file)) {
+  const path = find(root, file)
+  if (!path) {
     res.statusCode = 404
     return res.end()
   }
   res.setHeader('Content-Type', 'text/plain; charset=utf-8')
   res.setHeader('X-Content-Type-Options', 'nosniff')
-  createReadStream(join(root, file)).pipe(res)
+  createReadStream(path).pipe(res)
 }
 
 // Where an example's own code is, in a Nuxt 2 application.
