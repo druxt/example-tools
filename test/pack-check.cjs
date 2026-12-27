@@ -10,4 +10,9 @@ const site = { druxtExample: { colors: { bar: '#123' } } }
 ;(loaded.default || loaded).call({ options: site })
 
 assert.match(site.head.style[0].cssText, /--druxt-example-bar:#123/)
-console.log('The installed package loads, and sets up a site.')
+
+// An ES module, copied into the package rather than built.
+import('@druxt/example-tools/start').then(({ start }) => {
+  assert.equal(typeof start, 'function')
+  console.log('The installed package loads, and sets up a site.')
+})

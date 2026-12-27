@@ -22,6 +22,7 @@
       "require": "./dist/index.ssr.js",
       "import": "./dist/index.esm.js"
     },
+    "./start": "./dist/start/index.mjs",
     "./package.json": "./package.json"
   },
   "main": "dist/index.ssr.js",
@@ -31,7 +32,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "siroc build",
+    "build": "siroc build && rm -rf dist/start && mkdir -p dist/start && cp src/start/*.mjs dist/start/",
     "changeset": "changeset",
     "hooks:install": "git config core.hooksPath .githooks",
     "lint": "npm run lint:js && npm run lint:format && npm run lint:md && npm run lint:cspell && npm run lint:private && npm run lint:attribution && npm run lint:knip",
