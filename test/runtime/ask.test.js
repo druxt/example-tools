@@ -130,6 +130,22 @@ test('scrub takes the credentials out of an answer, and leaves the rest', () => 
   })
 })
 
+test('scrub takes the login out of a link', () => {
+  expect(scrub('https://ana:p@ss.word@example.com/a?b=1')).toBe(
+    'https://example.com/a?b=1'
+  )
+  expect(scrub('<a href="//ana@example.com">me@example.com</a>')).toBe(
+    '<a href="//example.com">me@example.com</a>'
+  )
+  const inside = (address) => `/go?to=${encodeURIComponent(address)}&a=1`
+  const given = inside('https://ana:pass@example.com/')
+  expect(scrub(given)).toBe(inside('https://example.com/'))
+  expect(addressOf(given).request).toBe(inside('https://example.com/'))
+  // An address with one in its path has no login.
+  const page = 'https://example.com/@ana?mail=me@example.com'
+  expect(scrub(page)).toBe(page)
+})
+
 test('sizeOf is in the unit that suits', () => {
   expect([12, 51200, 2.34e6].map(sizeOf)).toEqual(['12 B', '51 KB', '2.3 MB'])
 })

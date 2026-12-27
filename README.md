@@ -272,10 +272,11 @@ the other side of the window:
 
 `$druxtExample.show('components/Card.vue')` opens the same panel for any file.
 
-The site serves the text at `/_example/source/`. That has the example's own `.vue`,
-`.js`, `.mjs`, `.ts`, `.json` and style files, which are public in its repository.
-It has no dotfile and nothing from `node_modules`. `code: false` serves none of it,
-and leaves the links.
+The site serves the text at `/_example/source/`. That is any `.vue`, `.js`, `.mjs`,
+`.ts`, `.json` or style file in the site's source folder, even one that isn't in the
+repository. It has no dotfile and nothing from `node_modules`. Keep a file with a
+secret in it out of that folder, or set `code: false`, which serves none of it and
+leaves the links.
 
 A generated site has a copy of the usual Nuxt folders there, `nuxt.config.js`, and
 each file that a JSON steps file names. For more, `code` is a list of folders and
@@ -315,7 +316,8 @@ The options `notice` and `intro`, a link's `title`, and a step's `title`, `body`
 Each is a custom property, such as `--druxt-example-bar`, that
 `src/assets/example-tools.css` has the default of.
 
-The build warns of a pair of colours that is under 4.5 to 1.
+The build warns of a pair of colours that is under 4.5 to 1. It can only check hex
+colours, such as `#fff` and `#1b1b1f`.
 
 A site with styles of its own sets `css: false` and themes the components.
 
@@ -392,7 +394,8 @@ to show its file, and `raw` to fold out the JSON.
 
 [Raw JSON:API](#raw-jsonapi) for one path, in a page. A theme receives `path`,
 `open`, `response`, `error` and `loading`, and opens or closes it with
-`this.$emit('input', 'toggle')`. The path is fetched once for it, on the first open.
+`this.$emit('input', 'toggle')`. The path is fetched for it on the
+first open, and again only after a failure. Without a theme, every open asks again.
 
 ### DruxtExampleViewModes
 
