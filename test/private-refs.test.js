@@ -59,6 +59,18 @@ describe('findPrivateRefs', () => {
     expect(hostsIn('http://[fe80::1]/')).toEqual(['fe80::1'])
   })
 
+  test('keeps the colons an IPv6 address ends with', () => {
+    expect(hostsIn('deploy@[fc00::]:team/repo.git')).toEqual(['fc00::'])
+    expect(hostsIn('https://[fc00::]/x')).toEqual(['fc00::'])
+    expect(hostsIn('Ask 10.0.0.8, or https://10.0.0.8.')).toEqual(['10.0.0.8'])
+  })
+
+  test('reads on past an address with too many groups', () => {
+    expect(
+      hostsIn('deploy@[1:2:3:4:5:6:7:8::9]:repo.git https://10.0.0.8/x')
+    ).toEqual(['10.0.0.8'])
+  })
+
   test('leaves public hosts alone', () => {
     expect(hostsIn('https://druxtjs.org/docs')).toEqual([])
     expect(hostsIn('http://[2001:db8::1]/')).toEqual([])
@@ -78,7 +90,7 @@ describe('findPrivateRefs', () => {
   })
 
   test('finds a host with no dot in its name', () => {
-    expect(hostsIn('https://buildserver/project')).toEqual(['buildserver'])
+    expect(hostsIn('https://intranet/project')).toEqual(['intranet'])
     expect(hostsIn('private://css/a.css public://image.png')).toEqual([])
   })
 
@@ -87,6 +99,7 @@ describe('findPrivateRefs', () => {
     expect(hostsIn('git@gitlab.example.local:druxt/x.git')).toEqual([
       'gitlab.example.local',
     ])
+    expect(hostsIn('git@intranet:druxt/x.git')).toEqual(['intranet'])
     expect(hostsIn('git@github.com:druxt/x.git')).toEqual([])
   })
 
@@ -94,6 +107,7 @@ describe('findPrivateRefs', () => {
     // The SCP pattern needs a colon and a path after the host, which is what
     // keeps `10.0.0` here from reading as an RFC1918 address.
     expect(hostsIn('eslint@10.0.0')).toEqual([])
+    expect(hostsIn('git@latest git@2 git@npm:other')).toEqual([])
     expect(hostsIn('node@16.20.1 yarn@1.22.22 @druxt/dui@0.1.0')).toEqual([])
     expect(hostsIn('a@npm:b @x/a@file:vendor image@sha256:0a1b')).toEqual([])
   })
