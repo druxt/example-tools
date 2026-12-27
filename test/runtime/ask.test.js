@@ -77,7 +77,7 @@ describe('addressOf', () => {
 })
 
 test('scrub takes the credentials out of an answer, and leaves the rest', () => {
-  const encoded = 'access_token'.replace('_', '%5F')
+  const encoded = 'access_token'.replace(/_/g, '%5F')
   const link = 'https://api.example.com/jsonapi?include=uid&access_token=abc#x'
   const answer = {
     data: [
