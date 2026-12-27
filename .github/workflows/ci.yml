@@ -1,0 +1,214 @@
+---
+name: CI
+
+# The same lint, test and build set as .gitlab-ci.yml. Changes are reviewed on
+# both hosts, so both have to agree about what passes.
+
+on:
+  push:
+    # A release branch is <major>.<minor>.x. A pattern, so a branch cut on
+    # demand is not invisible to CI. '*' matches dots.
+    branches: ['*.x']
+  # No branch filter on purpose. The filter matches the pull request's base, so
+  # a pull request stacked on another branch would run no jobs, and show no
+  # checks rather than failing ones.
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to commit SHAs, not tags. A tag is a mutable
+      # reference to code that runs with this repository's credentials.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+          # The commit, attribution and prose checks read this change's own
+          # commits, so its base has to be present.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # corepack reads the packageManager field, so the manager the lockfile
+      # was written by is the one that installs it, and this file never names
+      # one.
+      - run: corepack enable && corepack prepare --activate
+
+      - run: npm ci
+
+      - run: npm run lint:js
+
+      - run: npm run lint:format
+
+      - run: npm run lint:md
+
+      - run: npm run lint:cspell
+
+      - run: npm run lint:knip
+
+      # This repository is public. A host only the author can reach must never
+      # reach a tracked file.
+      - run: npm run lint:private
+
+      # This repository squash-merges, so a prose title becomes the commit
+      # subject and breaks the next push to the target branch. A push that
+      # creates a branch has no commit before it to start from.
+      - name: Lint commit messages
+        if: github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TO: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: npx commitlint --from "$FROM" --to "$TO"
+
+      # The work is the author's. No commit or tracked file may credit an AI
+      # tool as author, co-author or generator.
+      #
+      # The description is not read here, and metadata.yml checks it instead.
+      # A workflow receives the description as it stood when its event fired,
+      # so a rerun of this job would read text the pull request no longer has.
+      - name: Check for AI attribution
+        env:
+          ATTRIBUTION_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash .gitlab/scripts/check-attribution.sh
+
+      # Project voice over the markdown a change touches and its commit
+      # messages. The description belongs to metadata.yml, as above.
+      - name: Lint prose
+        env:
+          PROSE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PROSE_LINT_GLOB: '!.changeset/**'
+        run: |
+          bash .gitlab/scripts/install-vale.sh .vale/bin .vale/styles
+          bash .gitlab/scripts/lint-prose.sh
+
+      # Production only. A shipped dependency is what reaches a site.
+      - run: npm run lint:audit
+
+  # actionlint is a pinned download, checked against its sum. The runner has
+  # yamllint.
+  lint-yaml:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ACTIONLINT_VERSION: '1.7.12'
+      ACTIONLINT_SHA256: '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - run: yamllint .gitlab-ci.yml .github/workflows/
+
+      - name: Lint the workflows
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSLo actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tar.gz" | sha256sum -c -
+          tar -xzf actionlint.tar.gz actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint" -color
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: corepack enable && corepack prepare --activate
+
+      - run: npm ci
+
+      # The coverage floor in jest.config.js is what fails here. Codecov below
+      # adds the per-pull-request view on top and is not the gate.
+      - run: npm test -- --reporters=default --reporters=jest-junit --runInBand
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: test-results
+          path: reports/junit/
+
+      - name: Upload coverage to Codecov
+        if: ${{ env.CODECOV_TOKEN != '' }}
+        uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238  # v4
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          directory: ./coverage
+
+  # The package says Node 16 or later, and every other job is on 16.
+  test-newer-node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test -- --coverage=false
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: corepack enable && corepack prepare --activate
+
+      - run: npm ci
+
+      - run: npm run build
+
+      # siroc writes package.json back after a build, so the committed order is
+      # siroc's output and a build leaves the tree clean. This fails if that
+      # stops holding, instead of the change arriving in whatever commit next
+      # ran `git add -A` after a build.
+      - name: The build left tracked files alone
+        run: git diff --exit-code
+
+      # A published install runs the package's own scripts and reads its files
+      # list, and a link install does neither. This installs what npm would
+      # serve, and runs it.
+      - name: The tarball installs and loads
+        run: |
+          npm pack
+          mkdir -p "$RUNNER_TEMP/pack-check"
+          mv ./*.tgz "$RUNNER_TEMP/pack-check/pkg.tgz"
+          cp test/pack-check.cjs "$RUNNER_TEMP/pack-check/"
+          cd "$RUNNER_TEMP/pack-check"
+          npm init -y > /dev/null
+          npm install ./pkg.tgz --legacy-peer-deps --no-audit --no-fund
+          node pack-check.cjs

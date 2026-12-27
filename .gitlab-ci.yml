@@ -1,0 +1,310 @@
+---
+# CI for @druxt/example-tools.
+#
+# GitHub Actions (.github/workflows/ci.yml) runs the same lint, test and build
+# set. Keep the two in step.
+#
+# Secret scanning is gitleaks, not GitLab's Security/Secret-Detection template.
+# That template is an Ultimate-tier feature: on a non-Ultimate instance the
+# include produces no job at all, so the configuration reads as coverage while
+# scanning nothing.
+
+stages:
+  - lint
+  - test
+  - build
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+default:
+  tags: [docker]
+  timeout: 15m
+  before_script:
+    - 'section_start() { local n="$1" t="${2:-$1}"; printf "\e[0Ksection_start:%s:%s\r\e[0K%s\n" "$(date +%s)" "$n" "$t"; }'
+    - 'section_end() { printf "\e[0Ksection_end:%s:%s\r\e[0K\n" "$(date +%s)" "$1"; }'
+
+# Shared Node setup. The cache is keyed by the lockfile hash: a dependency
+# bump misses once and hits thereafter.
+.node:
+  image: node:16.20.1
+  interruptible: true
+  cache:
+    key:
+      files:
+        - package-lock.json
+      prefix: node-16.20.1
+    paths:
+      - .npm/
+  before_script:
+    - !reference [default, before_script]
+    - corepack enable
+    - corepack prepare --activate
+    - npm ci --cache .npm --prefer-offline
+
+#
+# --- Lint ---
+#
+
+lint:js:
+  extends: .node
+  stage: lint
+  script:
+    - section_start "eslint" "Linting sources, tests and scripts"
+    - npm run lint:js
+    - section_end "eslint"
+
+lint:format:
+  extends: .node
+  stage: lint
+  script:
+    - section_start "prettier" "Checking formatting"
+    - npm run lint:format
+    - section_end "prettier"
+
+lint:md:
+  extends: .node
+  stage: lint
+  script:
+    - section_start "markdownlint" "Linting Markdown"
+    - npm run lint:md
+    - section_end "markdownlint"
+
+lint:cspell:
+  extends: .node
+  stage: lint
+  script:
+    - section_start "cspell" "Spell checking"
+    - npm run lint:cspell
+    - section_end "cspell"
+
+# This repository is public. A host only the author can reach must never reach
+# a tracked file.
+lint:private:
+  extends: .node
+  stage: lint
+  script:
+    - section_start "private-refs" "Checking for private host references"
+    - npm run lint:private
+    - section_end "private-refs"
+
+lint:knip:
+  extends: .node
+  stage: lint
+  script:
+    - section_start "knip" "Checking for unused and undeclared dependencies"
+    - npm run lint:knip
+    - section_end "knip"
+
+# Production only. A shipped dependency is what reaches a site. An advisory
+# for a development one is worth knowing about without blocking a change.
+lint:audit:
+  extends: .node
+  stage: lint
+  script:
+    - section_start "audit" "Auditing shipped dependencies"
+    - npm run lint:audit
+    - section_end "audit"
+
+lint:yaml:
+  stage: lint
+  image: python:3.12-slim
+  interruptible: true
+  variables:
+    ACTIONLINT_VERSION: '1.7.12'
+    ACTIONLINT_SHA256: '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'
+  script:
+    - section_start "yamllint" "Linting YAML"
+    - pip install --quiet yamllint
+    - yamllint .gitlab-ci.yml .github/workflows/
+    - section_end "yamllint"
+    - section_start "actionlint" "Linting GitHub workflows"
+    - apt-get update -qq && apt-get install -y -qq curl > /dev/null
+    - curl -sSLo actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+    - echo "${ACTIONLINT_SHA256}  actionlint.tar.gz" | sha256sum -c -
+    - tar -xzf actionlint.tar.gz actionlint
+    - ./actionlint -color
+    - section_end "actionlint"
+
+# The merge request's own commits, not the whole history, and its title. This
+# repository squash-merges, so the title becomes the merge commit's subject,
+# and a prose title breaks the next push to the target branch on a commit
+# message nobody can edit any more. A push to a release branch has its own new
+# commits checked. The push that creates one has no commit to start from.
+lint:commit:
+  extends: .node
+  stage: lint
+  # Full history, so the merge base is present and no commit is cut off.
+  variables:
+    GIT_DEPTH: 0
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH =~ /\.x$/ && $CI_COMMIT_BEFORE_SHA !~ /^0+$/
+  script:
+    - section_start "commitlint" "Validating commit messages"
+    - |
+      from="$CI_COMMIT_BEFORE_SHA"
+      if [ -n "${CI_MERGE_REQUEST_IID:-}" ]; then
+        git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+        from="origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      fi
+      npm run lint:commit -- --from "$from" --to HEAD --verbose
+    - section_end "commitlint"
+    # The script reads CI_MERGE_REQUEST_TITLE. GitLab's default squash message
+    # is the title unchanged, so no number is appended on this side.
+    - section_start "title" "Validating the merge request title"
+    - if [ -n "${CI_MERGE_REQUEST_IID:-}" ]; then bash .gitlab/scripts/check-title.sh; fi
+    - section_end "title"
+
+# The work is the author's. No commit, merge request description or tracked
+# file may credit an AI tool as author, co-author or generator.
+lint:attribution:
+  image: node:16.20.1
+  stage: lint
+  interruptible: true
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - section_start "attribution" "Checking for AI attribution"
+    - bash .gitlab/scripts/check-attribution.sh
+    - section_end "attribution"
+
+# Project voice over the markdown a change touches, its commit messages and the
+# merge request description. The changesets README is third-party text.
+lint:prose:
+  image: node:16.20.1
+  stage: lint
+  interruptible: true
+  variables:
+    GIT_DEPTH: 0
+    PROSE_LINT_GLOB: "!.changeset/**"
+  cache:
+    key: vale-3.17.1
+    paths:
+      - .vale/
+  script:
+    - section_start "prose" "Linting prose with Vale"
+    - bash .gitlab/scripts/install-vale.sh .vale/bin .vale/styles
+    - bash .gitlab/scripts/lint-prose.sh
+    - section_end "prose"
+
+#
+# --- Test ---
+#
+
+test:unit:
+  extends: .node
+  stage: test
+  needs: []
+  script:
+    - section_start "jest" "Running unit tests"
+    - npm test -- --reporters=default --reporters=jest-junit --runInBand
+    - section_end "jest"
+  artifacts:
+    when: always
+    reports:
+      junit: reports/junit/junit.xml
+    paths:
+      - coverage/
+    expire_in: 1 week
+  # Puts the coverage percentage in the merge request widget, where a drop is
+  # visible to a reviewer who was never going to open the job log.
+  coverage: '/All files\s*\|\s*([\d.]+)/'
+
+# The package says Node 16 or later, and every other job is on 16.
+test:newer-node:
+  extends: .node
+  image: node:22
+  stage: test
+  needs: []
+  before_script:
+    - !reference [default, before_script]
+    - npm ci --cache .npm --prefer-offline
+  script:
+    - section_start "jest" "Running unit tests on Node 22"
+    - npm test -- --coverage=false --runInBand
+    - section_end "jest"
+
+#
+# --- Build ---
+#
+
+build:
+  extends: .node
+  stage: build
+  needs: []
+  script:
+    - section_start "build" "Building the module"
+    - npm run build
+    - section_end "build"
+    # siroc writes package.json back after a build, so the committed order is
+    # siroc's output and a build leaves the tree clean. This fails if that
+    # stops holding, instead of the change arriving in whatever commit next ran
+    # `git add -A` after a build.
+    - section_start "clean" "Checking the build left tracked files alone"
+    - git diff --exit-code
+    - section_end "clean"
+    # A published install runs the package's own scripts and reads its files
+    # list, and a link install does neither. This installs what npm would
+    # serve, and runs it.
+    - section_start "pack" "Packing, installing and loading the tarball"
+    - npm pack
+    - mkdir -p /tmp/pack-check && mv ./*.tgz /tmp/pack-check/pkg.tgz && cp test/pack-check.cjs /tmp/pack-check/
+    - cd /tmp/pack-check && npm init -y > /dev/null
+    - npm install ./pkg.tgz --legacy-peer-deps --no-audit --no-fund
+    - node pack-check.cjs
+    - section_end "pack"
+
+#
+# --- Secret detection ---
+#
+
+secret-detection:
+  stage: lint
+  image: alpine:3.21
+  interruptible: true
+  dependencies: []
+  variables:
+    GITLEAKS_VERSION: '8.30.1'
+    GITLEAKS_SHA256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
+    # gitleaks reads the commits in the local checkout. GitLab clones 20 deep
+    # by default, so a credential added and later removed outside that window
+    # is not in the checkout to be found, and the job passes.
+    GIT_DEPTH: 0
+  script:
+    - section_start "gitleaks" "Scanning for committed secrets"
+    - apk add --no-cache curl tar git > /dev/null
+    - curl -sSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+    - echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+    - tar -xzf gitleaks.tar.gz gitleaks
+    - ./gitleaks detect --source . --no-banner --redact --verbose
+    - section_end "gitleaks"
+    # A scan that finds nothing looks identical to a scan that cannot find
+    # anything. Plant three credentials outside the repository and assert all
+    # three are reported, so a bad download, a config change or a widened
+    # allowlist fails the job instead of passing it quietly.
+    #
+    # Each value is split across its own prefix so no fragment in this file
+    # triggers the rule it is meant to exercise.
+    - section_start "canary" "Checking that the scanner still detects"
+    - |
+      canary="$(mktemp -d)"
+      pat="gh""p_8fK2mQ7xR4tV9nB3jH6yW1sZ5cD8gL0aE4uY"
+      stripe="sk""_live_51aBcD2eFgH3iJkL4mNoP5qR6sTuV7wXyZ8a"
+      slack="xo""xb-263594753641-2529420432-J1n4h6a9pQrStUvWxYz1AbCd"
+      printf 'a = "%s"\nb = "%s"\nc = "%s"\n' "$pat" "$stripe" "$slack" > "$canary/canary.txt"
+      ./gitleaks detect --no-git --source "$canary" --no-banner --redact \
+        --report-format json --report-path "$canary/report.json" || true
+      found=$(grep -c '"RuleID"' "$canary/report.json" || true)
+      rm -rf "$canary"
+      if [ "$found" != "3" ]; then
+        echo "The canary planted 3 credentials and gitleaks reported $found."
+        echo "The scan above proves nothing while this is true."
+        exit 1
+      fi
+      echo "Canary detected 3 of 3 planted credentials."
+    - section_end "canary"

@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# The fast half of CI: every linter, then the unit tests.
+set -e
+npm run --silent lint
+npm test --silent

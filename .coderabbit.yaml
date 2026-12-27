@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# The filters leave the module, the tooling and the pipelines, which is what a
+# reviewer can act on.
+language: en-AU
+reviews:
+  path_filters:
+    - '!**/package-lock.json'
+  auto_review:
+    enabled: true
+    drafts: false

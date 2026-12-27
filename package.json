@@ -1,0 +1,89 @@
+{
+  "name": "@druxt/example-tools",
+  "version": "0.0.0",
+  "description": "The bar, guide, notes and component view that the Druxt example sites share, as a Nuxt 2 module.",
+  "keywords": [
+    "druxt",
+    "drupal",
+    "nuxt",
+    "example"
+  ],
+  "homepage": "https://github.com/druxt/example-tools#readme",
+  "bugs": {
+    "url": "https://github.com/druxt/example-tools/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/druxt/example-tools.git"
+  },
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "require": "./dist/index.ssr.js",
+      "import": "./dist/index.esm.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "dist/index.ssr.js",
+  "module": "dist/index.esm.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "siroc build",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "lint": "npm run lint:js && npm run lint:format && npm run lint:md && npm run lint:cspell && npm run lint:private && npm run lint:attribution && npm run lint:knip",
+    "lint:attribution": "bash .gitlab/scripts/check-attribution.sh",
+    "lint:audit": "npm audit --omit=dev --audit-level=high",
+    "lint:commit": "commitlint",
+    "lint:cspell": "cspell lint --no-progress --no-must-find-files --gitignore --dot \"**/*.{js,cjs,mjs,vue,json,jsonc,md,yml,yaml}\"",
+    "lint:format": "prettier --check \"**/*.{js,mjs,vue,json,jsonc,md,yml,yaml}\"",
+    "lint:format:fix": "prettier --write \"**/*.{js,mjs,vue,json,jsonc,md,yml,yaml}\"",
+    "lint:js": "eslint --ext .js,.cjs,.mjs,.vue .",
+    "lint:knip": "knip --include dependencies,unlisted --no-config-hints",
+    "lint:md": "markdownlint-cli2 \"**/*.md\"",
+    "lint:private": "node scripts/lint-private-refs.mjs",
+    "lint:prose": "bash .gitlab/scripts/lint-prose.sh --all",
+    "lint:prose:install": "bash .gitlab/scripts/install-vale.sh .vale/bin .vale/styles",
+    "lint:title": "bash .gitlab/scripts/check-title.sh",
+    "prepack": "npm run build",
+    "prepare": "node scripts/postinstall.mjs",
+    "test": "jest",
+    "test:watch": "jest --watch"
+  },
+  "devDependencies": {
+    "@babel/core": "7.20.2",
+    "@babel/preset-env": "7.20.2",
+    "@commitlint/cli": "17.8.1",
+    "@commitlint/config-conventional": "17.8.1",
+    "cspell": "7.3.9",
+    "druxt": "0.26.0",
+    "esbuild-jest": "0.5.0",
+    "eslint": "8.28.0",
+    "eslint-config-prettier": "8.10.0",
+    "eslint-plugin-nuxt": "4.0.0",
+    "eslint-plugin-vue": "9.32.0",
+    "jest": "27.5.1",
+    "jest-junit": "14.0.1",
+    "knip": "2.43.0",
+    "markdownlint-cli2": "0.10.0",
+    "prettier": "3.3.3",
+    "siroc": "0.16.0",
+    "vue": "2.7.16"
+  },
+  "peerDependencies": {
+    "druxt": "^0.25.0-dev.20261011015353 || ^0.26.0 || ^1.0.0-dev.20261223010255",
+    "vue": "^2.7.0"
+  },
+  "packageManager": "npm@8.19.4",
+  "engines": {
+    "node": ">=16.20.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "jest-junit": {
+    "outputDirectory": "reports/junit",
+    "outputName": "junit.xml"
+  }
+}

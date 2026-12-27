@@ -1,0 +1,32 @@
+# Words this project uses that the standard dictionaries do not carry.
+# Add a term here rather than switching the check off for a file.
+actionlint
+Autobuild
+automerge
+coderabbit
+colour
+commitlint
+corepack
+cspell
+DDEV
+druxt
+Druxt
+druxtjs
+esbuild
+gitleaks
+interruptible
+knip
+Ksection
+Lando
+Licence
+lndo
+LOCKFILES
+markdownlint
+mise
+nuxt
+Nuxt
+nvm
+nvmrc
+opencode
+siroc
+yamllint
