@@ -134,6 +134,8 @@ describe('plan', () => {
 
   test('has no loading page when the port is not a number', () => {
     expect(plan(['dev', '--port', 'auto'], {}).front).toBe(false)
+    // Any free port, which the page would not know.
+    expect(plan(['dev', '--port', '0'], {}).front).toBe(false)
     expect(plan(['dev', '--port'], {})).toMatchObject({
       port: 3000,
       front: true,
@@ -574,38 +576,50 @@ describe('running', () => {
   }
   afterEach(() => Promise.all(servers.splice(0).map(({ stop }) => stop())))
 
-  test("is true when the mock answers, and the example's own server", async () => {
+  test("says so when the mock answers, and the example's own server", async () => {
     const url = await serve((request, response) => response.end())
     const site = await serve((request, response) =>
       response.writeHead(204, { 'X-Example': 'umami' }).end()
     )
-    await expect(running({ url, site, name: 'umami' })).resolves.toBe(true)
+    await expect(running({ url, site, name: 'umami' })).resolves.toBe('running')
+  })
+
+  test('says when the loading page still answers for the site', async () => {
+    const url = await serve((request, response) => response.end())
+    const site = await serve((request, response) =>
+      response
+        .writeHead(204, { 'X-Example': 'umami', 'X-Holding': 'Starting' })
+        .end()
+    )
+    await expect(running({ url, site, name: 'umami' })).resolves.toBe(
+      'starting'
+    )
   })
 
   test.each([
     ['another example', { 'X-Example': 'another' }, ''],
     ['another Nuxt site', {}, '<script>window.__NUXT__={}</script>'],
     ['another server', {}, '<h1>Something else</h1>'],
-  ])("is false when %s has the site's port", async (who, headers, body) => {
+  ])("is nothing when %s has the site's port", async (who, headers, body) => {
     const url = await serve((request, response) => response.end())
     const site = await serve((request, response) =>
       response.writeHead(200, headers).end(body)
     )
-    await expect(running({ url, site, name: 'umami' })).resolves.toBe(false)
+    await expect(running({ url, site, name: 'umami' })).resolves.toBe('')
   })
 
-  test('is false when one of the two is not listening', async () => {
+  test('is nothing when one of the two is not listening', async () => {
     const url = await serve((request, response) => response.end())
     await expect(
       running({ url, site: await closed(), name: 'umami' })
-    ).resolves.toBe(false)
+    ).resolves.toBe('')
   })
 
   test('gives up quickly on a port that never answers', async () => {
     const url = await serve()
     const site = await serve((request, response) => response.end())
     const began = Date.now()
-    await expect(running({ url, site, timeout: 100 })).resolves.toBe(false)
+    await expect(running({ url, site, timeout: 100 })).resolves.toBe('')
     expect(Date.now() - began).toBeLessThan(2000)
   })
 })
@@ -631,7 +645,7 @@ describe('start', () => {
   })
 
   /** The pieces main works with, each recording what it was asked. */
-  const parts = ({ sparePort = 3001, holds = true, already = false } = {}) => {
+  const parts = ({ sparePort = 3001, holds = true, already = '' } = {}) => {
     const calls = []
     const front = {
       say: (line) => calls.push(['say', line]),
@@ -753,7 +767,7 @@ describe('start', () => {
   })
 
   test('leaves a example that is already running alone, and says where it is', async () => {
-    const use = parts({ already: true })
+    const use = parts({ already: 'running' })
     await main([], use)
     expect(use.calls).toEqual([
       ['running', { url: api, site: 'http://localhost:3000/', name: 'umami' }],
@@ -761,8 +775,26 @@ describe('start', () => {
     ])
   })
 
+  test('says when that example is still starting', async () => {
+    const use = parts({ already: 'starting' })
+    await main([], use)
+    expect(last(use.calls)).toEqual([
+      'log',
+      'The example is already starting: open http://localhost:3000/',
+    ])
+  })
+
+  test('says when the mock is asked to have the port of the site', async () => {
+    const env = { DRUXT_MOCK_PORT: '3000' }
+    const use = { ...parts(), env }
+    await expect(main([], use)).rejects.toThrow('DRUXT_MOCK_PORT is 3000')
+    expect(use.calls).toHaveLength(1)
+    // Nuxt's build listens on no port.
+    await main(['build'], { ...parts(), env })
+  })
+
   test('finds a example already running on an IPv6 host', async () => {
-    const use = parts({ already: true })
+    const use = parts({ already: 'running' })
     await main(['dev', '-H', '::1'], use)
     expect(use.calls[0]).toEqual([
       'running',

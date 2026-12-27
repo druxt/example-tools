@@ -123,7 +123,8 @@ export const take = (args, long, short) => {
  * @returns {{ given: string[], rest: string[], port: number, host: string, front: boolean }}
  *   `given` is Nuxt's arguments as asked, `rest` is the same without the port
  *   and the host, and `front` is whether the loading page can hold the port:
- *   only for Nuxt's dev command, on a port that is a number.
+ *   only for Nuxt's dev command, on a port that is a number. Port 0 is any
+ *   free one, which only Nuxt would know.
  */
 export const plan = (argv, env = process.env, otherwise = 'localhost') => {
   const given = argv.length ? argv : ['dev']
@@ -138,7 +139,7 @@ export const plan = (argv, env = process.env, otherwise = 'localhost') => {
     rest: hosted.rest,
     port,
     host,
-    front: dev && Number.isInteger(port),
+    front: dev && Number.isInteger(port) && port > 0,
   }
 }
 
@@ -278,16 +279,20 @@ export const ready = async ({ url, attempts = 120, wait = 500 } = {}) => {
  * @param {string} options.site - The site's address.
  * @param {string} options.name - The example's name.
  * @param {number} [options.timeout] - Milliseconds to wait for each to answer.
- * @returns {Promise<boolean>} True when both answer.
+ * @returns {Promise<'running'|'starting'|''>} `running` when both answer,
+ *   `starting` when the loading page answers for the site, and nothing for
+ *   anything else.
  */
 export const running = async ({ url, site, name, timeout = 1000 }) => {
   const ask = (address) =>
     fetchPage(address, { headers: { 'X-Holding': 'ask' }, timeout })
   try {
     await ask(url)
-    return (await ask(site)).headers['x-example'] === name
+    const { headers } = await ask(site)
+    if (headers['x-example'] !== name) return ''
+    return 'x-holding' in headers ? 'starting' : 'running'
   } catch {
-    return false
+    return ''
   }
 }
 
@@ -341,9 +346,18 @@ export const start = async (
     named.port === asked.port && !use.env.DRUXT_MOCK_PORT
       ? site
       : `${named.url}/jsonapi`
-  if (named.mock && asked.front && (await use.running({ url, site, name }))) {
-    use.log(`The example is already running: open ${site}`)
-    return
+  if (named.mock && asked.front) {
+    const already = await use.running({ url, site, name })
+    if (already) {
+      use.log(`The example is already ${already}: open ${site}`)
+      return
+    }
+    // Only one that was asked for: the mock's own port gives way to the site.
+    if (named.port === asked.port && use.env.DRUXT_MOCK_PORT) {
+      throw new Error(
+        `DRUXT_MOCK_PORT is ${named.port}, and so is the site's port. Give one of them another.`
+      )
+    }
   }
   const drupal = await backendBeside(use.env, asked.port, use.spare)
   const api = `${drupal.url}/jsonapi`

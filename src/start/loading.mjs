@@ -220,7 +220,7 @@ export const hold = ({
       // then nothing would say why the page stays.
       late = setTimeout(() => {
         console.warn(
-          `Nuxt has not answered on port ${inner} yet. If it names another port above, stop the example and start it again.`
+          `Nuxt has not answered on port ${inner} yet. If it names another port above, stop the example and start it again. If it has built, check that nuxt.config.js has @druxt/example-tools in its modules.`
         )
       }, patience)
       // One request at a time, as each has Nuxt render the page. One that has
