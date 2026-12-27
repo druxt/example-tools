@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+.npm/
+
+# Build output, and what `npm pack` writes
+dist/
+*.tgz
+
+# Test and lint output
+coverage/
+reports/
+.eslintcache
+
+# Vale and its styles, installed by .gitlab/scripts/install-vale.sh
+.vale/
+
+# Logs, and a server's process id
+*.log
+*.pid
+
+# Environment files
+.env
+.env.*
