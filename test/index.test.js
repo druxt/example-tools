@@ -14,9 +14,16 @@ import NuxtModule from '../src/index.js'
 const install = (options = {}, moduleOptions) => {
   const hooks = {}
   const added = { plugins: [], middleware: [], rules: [] }
+  const site = {
+    build: { transpile: [] },
+    css: [],
+    srcDir: '/site',
+    ...options,
+  }
   const container = {
-    options: { build: { transpile: [] }, css: [], srcDir: '/site', ...options },
+    options: site,
     nuxt: {
+      options: site,
       hook: (name, fn) => (hooks[name] = fn),
       resolver: { resolvePath: (p) => resolve('/site', p.replace('~/', '')) },
     },
@@ -217,6 +224,18 @@ describe('@druxt/example-tools module', () => {
     const dev = install({ dev: true })
     expect(paths(dev)).toEqual(['/_example/source', '/_example/open'])
     expect(dev.plugins[0].options.tools.canOpen).toBe(true)
+  })
+
+  test('answers the loading page, also when it is off', () => {
+    process.env.DRUXT_EXAMPLE_MARK = 'one'
+    try {
+      for (const druxtExample of [{}, false]) {
+        const { hooks } = install({ dev: true, druxtExample })
+        expect(hooks['render:setupMiddleware']).toBeInstanceOf(Function)
+      }
+    } finally {
+      delete process.env.DRUXT_EXAMPLE_MARK
+    }
   })
 
   test('leaves the site alone when it is off, with components that draw nothing', () => {

@@ -44,6 +44,16 @@ export const badge = (
     })
   }
   if (mark) {
+    // The page is on http, and passes each request on as it came. Nuxt reads
+    // this once its modules are done.
+    const { server } = nuxt.options
+    if (server && server.https) {
+      server.https = false
+      // eslint-disable-next-line no-console
+      console.warn(
+        'The loading page is on http, so server.https is off while it is in front of Nuxt.'
+      )
+    }
     // Ahead of all else Nuxt answers with, its loading screen included.
     nuxt.hook('render:setupMiddleware', (app) => {
       app.use((request, response, next) => {
