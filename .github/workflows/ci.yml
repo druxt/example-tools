@@ -173,6 +173,36 @@ jobs:
 
       - run: npm test -- --coverage=false
 
+  # The ends of the range of Druxt in peerDependencies, which every other job
+  # has the middle of. A version named here is the first of its part of the
+  # range, so a change to the range is a change here and in .gitlab-ci.yml.
+  test-druxt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        druxt: ['0.25.0-dev.20261011015353', '1.0.0-dev.20261223010255']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: corepack enable && corepack prepare --activate
+
+      - run: npm ci
+
+      - run: npm install --no-save --no-audit --no-fund "druxt@$DRUXT"
+        env:
+          DRUXT: ${{ matrix.druxt }}
+
+      - run: npm test -- --coverage=false
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15

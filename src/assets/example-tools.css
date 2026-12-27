@@ -1,0 +1,1313 @@
+/* The tools' own look, the same on every example. An example's colours go in
+   the module's `colors` option, which sets these. Sizes are in pixels, and
+   each part sets its own type, as an example's own styles reach every
+   element on the page. An example's own control uses the two `chosen` ones
+   for its current choice, which are right in the bar and in a menu. */
+:root {
+  --druxt-example-bar: #16202b;
+  --druxt-example-bar-text: #e5ecf1;
+  --druxt-example-button: #68cb9f;
+  --druxt-example-button-text: #08121b;
+  --druxt-example-accent: #036397;
+  --druxt-example-accent-text: #ffffff;
+  --druxt-example-ink: #1f2937;
+  --druxt-example-ink-2: #526071;
+  --druxt-example-paper: #ffffff;
+  --druxt-example-paper-2: #f4f7fa;
+  --druxt-example-line: #dbe3ec;
+  --druxt-example-chosen: var(--druxt-example-bar-text);
+  --druxt-example-chosen-text: var(--druxt-example-bar);
+  --druxt-example-font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    'Helvetica Neue', sans-serif;
+  --druxt-example-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar's height while it sticks to the top, and nothing for one that
+     scrolls away. A site's own sticky header sits under the bar with this, and
+     a panel starts below it. */
+  --druxt-example-bar-height: 52px;
+  /* Over whatever a site has: its header, its sidebars and its dialogs. The
+     components' lines are lowest, then a panel, then the bar and its menus. */
+  --druxt-example-layer: 2147482000;
+}
+/* At no weight, so any rule of the site's own goes over it. */
+:where(html) {
+  scroll-padding-top: var(--druxt-example-bar-height);
+  /* How far below the bar a panel starts, where it is beside the page. */
+  --druxt-example-panel-top: 12px;
+}
+
+/* Every element of the tools, over whatever the example says of its tag. */
+[data-druxt-example] .druxt-example-bar,
+[data-druxt-example] .druxt-example-note,
+[data-druxt-example] .druxt-example-raw,
+[data-druxt-example='layer'] {
+  font: 14px/1.5 var(--druxt-example-font);
+  letter-spacing: normal;
+  text-align: left;
+  text-indent: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+:is(
+    .druxt-example-bar,
+    .druxt-example-note,
+    .druxt-example-raw,
+    [data-druxt-example='layer']
+  )
+  :is(
+    a,
+    button,
+    code,
+    dd,
+    dl,
+    dt,
+    form,
+    h2,
+    hr,
+    li,
+    ol,
+    p,
+    pre,
+    small,
+    span,
+    summary
+  ) {
+  max-width: none;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+:is(
+    .druxt-example-bar,
+    .druxt-example-note,
+    .druxt-example-raw,
+    [data-druxt-example='layer']
+  )
+  :is(a, button, summary) {
+  box-sizing: border-box;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+:is(
+    .druxt-example-bar,
+    .druxt-example-note,
+    .druxt-example-raw,
+    [data-druxt-example='layer']
+  )
+  :is(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--druxt-example-accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.druxt-example-bar :is(a, button, summary):focus-visible {
+  outline-color: var(--druxt-example-bar-text);
+}
+.druxt-example-bar .druxt-example-menu :is(a, button):focus-visible {
+  outline-color: var(--druxt-example-accent);
+  outline-offset: -2px;
+}
+.druxt-example-mark {
+  flex: none;
+  display: block;
+  width: 24px;
+  height: 18px;
+}
+.druxt-example-icon {
+  flex: none;
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The bar. */
+[data-druxt-example='bar'] {
+  position: sticky;
+  top: 0;
+  z-index: calc(var(--druxt-example-layer) + 200);
+}
+.druxt-example-bar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding: 0 8px 0 16px;
+  background: var(--druxt-example-bar);
+  color: var(--druxt-example-bar-text);
+  white-space: nowrap;
+}
+.druxt-example-bar > * {
+  flex: none;
+}
+.druxt-example-bar__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 12px;
+}
+.druxt-example-bar__name .druxt-example-mark {
+  width: 26px;
+  height: 20px;
+}
+.druxt-example-bar__name path {
+  fill: var(--druxt-example-bar-mark, #3498db);
+}
+.druxt-example-bar__name path:nth-child(2) {
+  fill: var(--druxt-example-bar-mark, #1fa890);
+}
+.druxt-example-bar__name path:nth-child(3) {
+  fill: var(--druxt-example-bar-mark, #e5ecf1);
+}
+.druxt-example-bar .druxt-example-bar__title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.druxt-example-bar .druxt-example-bar__kind,
+.druxt-example-bar .druxt-example-bar__label,
+.druxt-example-bar .druxt-example-bar__notice {
+  color: #a9b8c6;
+  color: color-mix(
+    in srgb,
+    var(--druxt-example-bar-text) 75%,
+    var(--druxt-example-bar)
+  );
+  font-size: 13px;
+}
+.druxt-example-bar .druxt-example-bar__notice {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.druxt-example-bar .druxt-example-bar__gap {
+  flex: 1 1 0;
+}
+.druxt-example-bar__status {
+  display: flex;
+  align-items: center;
+  margin: 0 8px;
+  font-size: 13px;
+}
+.druxt-example-bar .druxt-example-bar__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  font-weight: 500;
+  list-style: none;
+}
+.druxt-example-bar .druxt-example-bar__button::-webkit-details-marker {
+  display: none;
+}
+.druxt-example-bar .druxt-example-bar__button:hover {
+  background: rgba(128, 150, 170, 0.2);
+}
+.druxt-example-bar .druxt-example-bar__button[aria-pressed='true'] {
+  background: rgba(104, 203, 159, 0.24);
+  background: color-mix(
+    in srgb,
+    var(--druxt-example-button) 24%,
+    var(--druxt-example-bar)
+  );
+}
+.druxt-example-bar__button[aria-pressed='true'] .druxt-example-icon {
+  color: var(--druxt-example-button);
+}
+.druxt-example-bar .druxt-example-bar__guide,
+.druxt-example-bar .druxt-example-bar__guide:hover {
+  background: var(--druxt-example-button);
+  color: var(--druxt-example-button-text);
+  font-weight: 650;
+}
+.druxt-example-bar .druxt-example-bar__guide:hover {
+  box-shadow: inset 0 0 0 40px rgba(255, 255, 255, 0.15);
+}
+
+/* The name, when it is the button of the menu of examples. */
+.druxt-example-bar .druxt-example-bar__examples {
+  margin-left: -8px;
+}
+.druxt-example-bar .druxt-example-bar__examples > summary {
+  height: 44px;
+  padding: 0 8px;
+}
+.druxt-example-bar .druxt-example-bar__examples .druxt-example-bar__name {
+  margin-right: 0;
+}
+.druxt-example-bar div.druxt-example-item:hover {
+  background: none;
+}
+
+/* An example's choices, side by side. */
+.druxt-example-bar .druxt-example-choice {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(128, 150, 170, 0.18);
+}
+.druxt-example-bar .druxt-example-choice__one {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-weight: 500;
+}
+.druxt-example-bar .druxt-example-choice__one:hover {
+  background: rgba(128, 150, 170, 0.2);
+}
+.druxt-example-bar
+  .druxt-example-choice__one:is([aria-pressed='true'], [aria-current='true']) {
+  background: var(--druxt-example-chosen);
+  color: var(--druxt-example-chosen-text);
+}
+
+/* A menu, which the bar opens. */
+.druxt-example-bar__fold {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.druxt-example-bar .druxt-example-bar__pick > summary {
+  padding: 0 10px 0 12px;
+  border: 1px solid rgba(128, 150, 170, 0.6);
+}
+.druxt-example-menu {
+  --druxt-example-chosen: var(--druxt-example-accent);
+  --druxt-example-chosen-text: var(--druxt-example-accent-text);
+  position: absolute;
+  top: 44px;
+  left: 0;
+  box-sizing: border-box;
+  width: 312px;
+  max-height: calc(100vh - 68px);
+  max-height: calc(100dvh - 68px);
+  padding: 8px;
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--druxt-example-paper);
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 32, 0.08),
+    0 16px 40px rgba(15, 23, 32, 0.28);
+  color: var(--druxt-example-ink);
+  white-space: normal;
+}
+.druxt-example-bar__menu .druxt-example-menu {
+  right: 0;
+  left: auto;
+  width: 268px;
+}
+.druxt-example-bar .druxt-example-menu__heading,
+.druxt-example-bar .druxt-example-menu__notice {
+  padding: 8px 10px 6px;
+  color: var(--druxt-example-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.druxt-example-bar .druxt-example-menu__notice {
+  font-weight: 400;
+}
+.druxt-example-menu__reset {
+  padding: 6px 10px;
+}
+.druxt-example-bar .druxt-example-menu hr {
+  height: 0;
+  margin: 8px 2px;
+  border: 0;
+  border-top: 1px solid var(--druxt-example-line);
+}
+.druxt-example-bar .druxt-example-menu .druxt-example-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-weight: 500;
+}
+.druxt-example-bar .druxt-example-item:hover {
+  background: var(--druxt-example-paper-2);
+}
+.druxt-example-item .druxt-example-icon {
+  color: var(--druxt-example-ink-2);
+}
+.druxt-example-item:is([aria-pressed='true'], [aria-current='true'])
+  .druxt-example-icon {
+  color: var(--druxt-example-accent);
+}
+.druxt-example-bar .druxt-example-item__text {
+  flex: 1;
+  min-width: 0;
+}
+.druxt-example-bar .druxt-example-item__text small {
+  display: block;
+  color: var(--druxt-example-ink-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+.druxt-example-switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  border-radius: 11px;
+  background: #76869a;
+}
+.druxt-example-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 120ms;
+}
+[aria-pressed='true'] > .druxt-example-switch {
+  background: var(--druxt-example-accent);
+}
+[aria-pressed='true'] > .druxt-example-switch::after {
+  transform: translateX(14px);
+}
+.druxt-example-bar__shade {
+  display: none;
+}
+
+/* What each width has: a wide bar has it all, a middle one folds the control
+   and the links, and a narrow one has the name, "Try it" and the menu. The
+   bar folds itself the same way, in `data-fold`, for words that are longer. */
+.druxt-example-bar :is(.druxt-example-bar__pick, .druxt-example-menu__small),
+.druxt-example-bar .is-folded,
+.druxt-example-bar .is-extra {
+  display: none;
+}
+@media (min-width: 1180px) {
+  .druxt-example-bar:not(.has-more) .druxt-example-bar__menu {
+    display: none;
+  }
+}
+@media (min-width: 1400px) {
+  .druxt-example-bar .is-extra {
+    display: inline-flex;
+  }
+}
+.druxt-example-bar[data-fold~='1'] .druxt-example-bar__notice,
+.druxt-example-bar[data-fold~='2'] .is-extra {
+  display: none;
+}
+@media (max-width: 1179px) {
+  .druxt-example-bar .is-wide {
+    display: none;
+  }
+  .druxt-example-bar :is(.druxt-example-bar__pick, .druxt-example-bar__menu) {
+    display: block;
+  }
+  .druxt-example-bar .druxt-example-menu .is-folded {
+    display: flex;
+  }
+}
+.druxt-example-bar[data-fold~='3'] .is-wide {
+  display: none;
+}
+.druxt-example-bar[data-fold~='3']
+  :is(.druxt-example-bar__pick, .druxt-example-bar__menu) {
+  display: block;
+}
+.druxt-example-bar[data-fold~='3'] .druxt-example-menu .is-folded {
+  display: flex;
+}
+.druxt-example-bar[data-fold~='4'] .druxt-example-bar__kind {
+  display: none;
+}
+@media (max-width: 859px) {
+  .druxt-example-bar {
+    padding: 0 4px 0 12px;
+  }
+  .druxt-example-bar :is(.is-roomy, .druxt-example-bar__pick) {
+    display: none;
+  }
+  .druxt-example-bar .druxt-example-menu__small {
+    display: block;
+  }
+  .druxt-example-bar .druxt-example-bar__menu > summary {
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+  }
+}
+.druxt-example-bar[data-fold~='5']
+  :is(.is-roomy, .druxt-example-bar__pick, .druxt-example-bar__notice) {
+  display: none;
+}
+.druxt-example-bar[data-fold~='5'] .druxt-example-menu__small {
+  display: block;
+}
+.druxt-example-bar[data-fold~='6'] .druxt-example-bar__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+/* A phone's menu comes from the bottom, over a shade. */
+@media (max-width: 599px) {
+  :is(.druxt-example-bar__menu, .druxt-example-bar__examples)
+    .druxt-example-menu {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: calc(100% - 68px);
+    padding: 10px 10px 16px;
+    border-radius: 18px 18px 0 0;
+  }
+  .druxt-example-bar__fold[open] > .druxt-example-bar__shade {
+    position: fixed;
+    inset: var(--druxt-example-bar-height) 0 0;
+    display: block;
+    background: rgba(15, 23, 32, 0.45);
+  }
+}
+
+/* With no JavaScript the menus still open. What needs it is not here. */
+@media (scripting: none) {
+  .druxt-example-bar button[aria-pressed]:not([name]),
+  .druxt-example-bar .druxt-example-bar__guide {
+    display: none !important;
+  }
+}
+
+/* A dialog of the site's own goes over the bar. */
+.druxt-example-away [data-druxt-example='bar'] {
+  z-index: 0;
+}
+
+/* What the notes and the panels share. */
+:is(
+    .druxt-example-note,
+    .druxt-example-raw,
+    .druxt-example-drawer,
+    [data-druxt-example='layer']
+  )
+  .druxt-example-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  color: var(--druxt-example-accent);
+  font: 600 14px/1.3 var(--druxt-example-font);
+}
+:is(
+    .druxt-example-note,
+    .druxt-example-raw,
+    .druxt-example-drawer,
+    [data-druxt-example='layer']
+  )
+  .druxt-example-action:is(:hover, [aria-expanded='true']) {
+  background: var(--druxt-example-paper-2);
+}
+.druxt-example-raw .druxt-example-action:hover {
+  background: var(--druxt-example-line);
+}
+:is(.druxt-example-note, .druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-action[aria-disabled='true'] {
+  color: var(--druxt-example-ink-2);
+  cursor: default;
+}
+:is(.druxt-example-note, [data-druxt-example='layer'])
+  .druxt-example-icon-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--druxt-example-ink-2);
+}
+:is(.druxt-example-note, [data-druxt-example='layer'])
+  .druxt-example-icon-button:hover {
+  background: var(--druxt-example-paper-2);
+}
+:is(
+    .druxt-example-bar,
+    .druxt-example-note,
+    .druxt-example-raw,
+    [data-druxt-example='layer']
+  )
+  .druxt-example-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The notes. */
+.druxt-example-no-notes [data-druxt-example='note'] {
+  display: none;
+}
+.druxt-example-note {
+  box-sizing: border-box;
+  margin: 24px 0;
+  overflow: hidden;
+  border: 1px solid var(--druxt-example-line);
+  border-radius: 14px;
+  background: var(--druxt-example-paper);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 32, 0.06),
+    0 6px 20px rgba(15, 23, 32, 0.07);
+  color: var(--druxt-example-ink);
+}
+.druxt-example-note__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 0 16px;
+}
+.druxt-example-note .druxt-example-note__title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 650;
+}
+.druxt-example-note .druxt-example-note__body {
+  max-width: 76ch;
+  padding: 2px 16px 0 50px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.druxt-example-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 12px 12px 12px 40px;
+}
+.druxt-example-note .druxt-example-raw {
+  border-top: 1px solid var(--druxt-example-line);
+}
+
+/* What Drupal answered. */
+.druxt-example-raw {
+  box-sizing: border-box;
+  padding: 14px 16px 16px;
+  background: var(--druxt-example-paper-2);
+  color: var(--druxt-example-ink);
+}
+.druxt-example-raw .druxt-example-raw__request {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 14px;
+  font: 13px/1.55 var(--druxt-example-mono);
+}
+.druxt-example-raw__request > div {
+  display: flex;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+.druxt-example-raw .druxt-example-raw__request dt {
+  color: var(--druxt-example-ink-2);
+}
+.druxt-example-raw .druxt-example-raw__request > div dt {
+  color: var(--druxt-example-accent);
+  font-weight: 700;
+}
+.druxt-example-raw .druxt-example-raw__request dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.druxt-example-raw__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 10px 0 8px;
+}
+.druxt-example-raw .druxt-example-raw__status p {
+  flex: 1;
+  display: flex;
+  gap: 14px;
+  color: var(--druxt-example-ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.druxt-example-raw__status strong {
+  color: #00695e;
+}
+.druxt-example-raw__status strong.is-bad {
+  color: #a32100;
+}
+.druxt-example-raw__message {
+  margin-bottom: 10px;
+}
+.druxt-example-json,
+.druxt-example-source,
+.druxt-example-diff,
+.druxt-example-raw__wait {
+  box-sizing: border-box;
+  overflow: auto;
+  border-radius: 10px;
+  background: #16202b;
+  color: #e5ecf1;
+  font: 13px/1.65 var(--druxt-example-mono);
+  tab-size: 2;
+}
+.druxt-example-raw__wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+  color: #a9b8c6;
+}
+:is(.druxt-example-raw, [data-druxt-example='layer'])
+  :is(.druxt-example-json, .druxt-example-source):focus-visible {
+  outline-offset: -3px;
+  outline-color: #7cc5f1;
+}
+.druxt-example-json {
+  max-height: 300px;
+  padding: 12px 14px;
+}
+.druxt-example-json :is(summary, .druxt-example-json__line) {
+  white-space: nowrap;
+}
+.druxt-example-json .druxt-example-json__line {
+  padding-left: 16px;
+}
+.druxt-example-json__within {
+  margin-left: 4px;
+  padding-left: 20px;
+  border-left: 1px solid #2c3a4b;
+}
+.druxt-example-raw .druxt-example-json summary {
+  display: block;
+  border-radius: 4px;
+  list-style: none;
+}
+.druxt-example-json summary::-webkit-details-marker {
+  display: none;
+}
+.druxt-example-json summary::before {
+  content: '';
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin: 0 7px 1px 2px;
+  border: 4px solid transparent;
+  border-right: 0;
+  border-left: 6px solid #8496a8;
+}
+.druxt-example-json [open] > summary::before {
+  transform: rotate(90deg);
+}
+.druxt-example-raw .druxt-example-json summary:hover {
+  background: #223041;
+}
+.druxt-example-raw .druxt-example-json summary:focus-visible {
+  outline-color: #7cc5f1;
+  outline-offset: -2px;
+}
+.druxt-example-raw .druxt-example-json small {
+  color: #93a4b5;
+}
+
+/* Code, in its colours, on the dark ground above. */
+:is(.druxt-example-note, .druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-code--comment {
+  color: #9aabbb;
+  font-style: italic;
+}
+:is(.druxt-example-note, .druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-code--tag {
+  color: #6fbff0;
+}
+:is(.druxt-example-note, .druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-code--attribute {
+  color: #b9a7f5;
+}
+:is(.druxt-example-note, .druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-code--string {
+  color: #5fd0a0;
+}
+:is(.druxt-example-note, .druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-code--number {
+  color: #ffb547;
+}
+:is(.druxt-example-note, .druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-code--keyword {
+  color: #ffb547;
+}
+:is(.druxt-example-note, .druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-code--mark {
+  color: #9fb0c0;
+}
+.druxt-example-source ol {
+  min-width: max-content;
+  padding: 12px 0;
+  counter-reset: line;
+  list-style: none;
+}
+[data-druxt-example='layer'] .druxt-example-source li {
+  padding: 0 18px 0 0;
+  counter-increment: line;
+  white-space: pre;
+}
+.druxt-example-source li::before {
+  content: counter(line);
+  display: inline-block;
+  width: 40px;
+  margin-right: 16px;
+  color: #8496a8;
+  text-align: right;
+}
+.druxt-example-source .is-marked {
+  background: #2c3f52;
+}
+.druxt-example-source .is-marked::before {
+  color: #e5ecf1;
+}
+
+/* What is drawn over the page. */
+[data-druxt-example='layer'] {
+  color: var(--druxt-example-ink);
+}
+
+/* The components. */
+.druxt-example-picking body {
+  cursor: pointer;
+}
+:where(.druxt-example-picking) body :where(a, button, img) {
+  cursor: pointer;
+}
+[data-druxt-example='layer'] .druxt-example-part__box {
+  position: absolute;
+  z-index: var(--druxt-example-layer);
+  padding: 0;
+  border-radius: 4px;
+  outline: 1px dashed var(--druxt-example-accent);
+  outline-offset: -1px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.75),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+[data-druxt-example='layer']
+  .is-quiet:not(.is-active, .is-chosen)
+  .druxt-example-part__box {
+  outline-color: transparent;
+  box-shadow: none;
+}
+[data-druxt-example='layer']
+  :is(.is-active, .is-chosen)
+  .druxt-example-part__box {
+  z-index: calc(var(--druxt-example-layer) + 1);
+  outline: 2px solid var(--druxt-example-accent);
+  outline-offset: -2px;
+  background: rgba(83, 176, 235, 0.14);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+}
+.druxt-example-part__label {
+  position: absolute;
+  z-index: calc(var(--druxt-example-layer) + 2);
+  display: flex;
+  box-sizing: border-box;
+  height: 26px;
+  max-width: 100vw;
+  overflow: hidden;
+  border-radius: 6px 6px 0 0;
+  background: var(--druxt-example-accent);
+  color: var(--druxt-example-accent-text);
+}
+.is-active .druxt-example-part__label {
+  z-index: calc(var(--druxt-example-layer) + 3);
+}
+.druxt-example-part__label--below {
+  border-radius: 0 0 6px 6px;
+}
+.druxt-example-part__label--inside {
+  border-radius: 0 0 6px 0;
+}
+[data-druxt-example='layer'] .druxt-example-part__name {
+  padding: 0 9px;
+  border-radius: 0;
+  font: 600 13px/26px var(--druxt-example-mono);
+  white-space: nowrap;
+}
+[data-druxt-example='layer']
+  .druxt-example-part__name
+  + .druxt-example-part__name {
+  border-left: 1px solid rgba(255, 255, 255, 0.4);
+}
+[data-druxt-example='layer'] .druxt-example-part__name:hover {
+  text-decoration: underline;
+}
+[data-druxt-example='layer'] .druxt-example-part__name:focus-visible {
+  outline-color: var(--druxt-example-accent-text);
+  outline-offset: -4px;
+}
+
+/* The panels. */
+.druxt-example-panel {
+  position: fixed;
+  /* A site with a header of its own to keep clear can start it lower. */
+  top: calc(var(--druxt-example-bar-height) + var(--druxt-example-panel-top));
+  right: 12px;
+  z-index: calc(var(--druxt-example-layer) + 100);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 392px;
+  max-height: calc(
+    100% - var(--druxt-example-bar-height) - var(--druxt-example-panel-top) -
+      12px
+  );
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--druxt-example-paper);
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 32, 0.08),
+    0 20px 56px rgba(15, 23, 32, 0.32);
+}
+.druxt-example-panel--code {
+  bottom: 12px;
+  width: min(640px, 56vw);
+}
+.druxt-example-panel.is-left {
+  right: auto;
+  left: 12px;
+}
+.druxt-example-panel > * {
+  flex: none;
+}
+.druxt-example-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px 12px 18px;
+}
+.druxt-example-panel__head .druxt-example-mark {
+  width: 28px;
+  height: 21px;
+}
+.druxt-example-panel__titles {
+  flex: 1;
+  min-width: 0;
+}
+[data-druxt-example='layer'] .druxt-example-panel__titles h2 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+[data-druxt-example='layer'] .druxt-example-panel__titles p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--druxt-example-ink-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+[data-druxt-example='layer'] .druxt-example-link {
+  color: var(--druxt-example-accent);
+  text-decoration: underline;
+}
+[data-druxt-example='layer'] .druxt-example-panel__note {
+  padding: 0 18px 12px;
+}
+.druxt-example-path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 10px 8px 18px;
+  padding-left: 12px;
+  border-radius: 9px;
+  background: var(--druxt-example-paper-2);
+}
+[data-druxt-example='layer'] .druxt-example-path code {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  font: 13px/1.45 var(--druxt-example-mono);
+  overflow-wrap: anywhere;
+}
+[data-druxt-example='layer']
+  .druxt-example-path
+  .druxt-example-icon-button:hover {
+  background: var(--druxt-example-line);
+}
+.druxt-example-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 14px;
+}
+[data-druxt-example='layer'] .druxt-example-tabs button {
+  min-height: 42px;
+  padding: 0 10px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--druxt-example-ink-2);
+  font-weight: 600;
+}
+[data-druxt-example='layer'] .druxt-example-tabs [aria-selected='true'] {
+  border-bottom-color: var(--druxt-example-accent);
+  color: var(--druxt-example-accent);
+}
+[data-druxt-example='layer'] .druxt-example-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+.druxt-example-panel > .druxt-example-panel__body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--druxt-example-line);
+}
+.druxt-example-panel__body--names {
+  padding: 14px;
+}
+[data-druxt-example='layer'] .druxt-example-panel__body--names > p {
+  margin: 0 10px 10px;
+  color: var(--druxt-example-ink-2);
+}
+.druxt-example-panel__body .druxt-example-panel__note {
+  margin-top: 14px;
+}
+.druxt-example-panel__body .druxt-example-source {
+  flex: 1;
+  min-height: 0;
+  border-radius: 0;
+}
+.druxt-example-panel__body .druxt-example-raw {
+  flex: 1 0 auto;
+}
+.druxt-example-panel__body .druxt-example-json {
+  max-height: none;
+}
+.druxt-example-names {
+  padding: 0;
+  list-style: none;
+}
+[data-druxt-example='layer'] .druxt-example-names li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 4px 10px 4px 36px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: var(--druxt-example-ink-2);
+  font: 13px/1.4 var(--druxt-example-mono);
+  overflow-wrap: anywhere;
+}
+[data-druxt-example='layer'] .druxt-example-names .is-used {
+  padding-left: 10px;
+  background: #e6f4ee;
+  color: #0b4f43;
+  font-weight: 700;
+}
+.druxt-example-panel__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--druxt-example-line);
+}
+@media (max-width: 899px) {
+  .druxt-example-panel,
+  .druxt-example-panel.is-left {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: 82%;
+    max-height: none;
+    border-radius: 18px 18px 0 0;
+  }
+}
+
+/* "Try it". */
+[data-druxt-example='layer'] .druxt-example-main-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 18px 14px;
+  border-radius: 10px;
+  background: var(--druxt-example-accent);
+  color: var(--druxt-example-accent-text);
+  font-weight: 650;
+}
+[data-druxt-example='layer'] .druxt-example-main-action:hover {
+  text-decoration: underline;
+}
+.druxt-example-panel > .druxt-example-steps {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+[data-druxt-example='layer'] .druxt-example-steps > li {
+  padding: 0;
+  border-top: 1px solid var(--druxt-example-line);
+}
+.druxt-example-steps > li::before {
+  content: none;
+}
+[data-druxt-example='layer'] .druxt-example-steps__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 18px;
+  border-radius: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-druxt-example='layer'] .druxt-example-steps__title:hover {
+  background: var(--druxt-example-paper-2);
+}
+[data-druxt-example='layer'] .druxt-example-steps__title:focus-visible {
+  outline-offset: -3px;
+}
+.druxt-example-steps__title span:nth-child(2) {
+  flex: 1;
+}
+.druxt-example-steps__title[aria-expanded='true'] .druxt-example-icon {
+  transform: rotate(180deg);
+}
+[data-druxt-example='layer'] .druxt-example-steps__number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid #76869a;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 650;
+}
+[data-druxt-example='layer']
+  [aria-expanded='true']
+  .druxt-example-steps__number {
+  border-color: var(--druxt-example-accent);
+  background: var(--druxt-example-accent);
+  color: var(--druxt-example-accent-text);
+}
+.druxt-example-steps__body {
+  padding: 0 18px 18px 56px;
+}
+[data-druxt-example='layer'] .druxt-example-steps__body > p {
+  margin-bottom: 12px;
+}
+.druxt-example-steps__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 12px -10px;
+}
+.druxt-example-steps__body .druxt-example-path {
+  margin: 0 0 8px;
+}
+[data-druxt-example='layer']
+  .druxt-example-steps__body
+  .druxt-example-steps__label {
+  margin: 12px 0 4px;
+}
+.druxt-example-diff > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 4px 4px 4px 12px;
+}
+.druxt-example-diff__out {
+  background: rgba(255, 122, 86, 0.16);
+}
+.druxt-example-diff__in {
+  background: rgba(65, 184, 131, 0.18);
+}
+[data-druxt-example='layer'] .druxt-example-diff__sign {
+  width: 8px;
+  color: #ff9c80;
+  font-weight: 700;
+  user-select: none;
+}
+[data-druxt-example='layer'] .druxt-example-diff__in .druxt-example-diff__sign {
+  color: #68cb9f;
+}
+[data-druxt-example='layer'] .druxt-example-diff code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+[data-druxt-example='layer'] .druxt-example-diff .druxt-example-icon-button {
+  color: #c4d0dc;
+}
+[data-druxt-example='layer']
+  .druxt-example-diff
+  .druxt-example-icon-button:hover {
+  background: rgba(229, 236, 241, 0.12);
+}
+[data-druxt-example='layer']
+  .druxt-example-diff
+  .druxt-example-icon-button:focus-visible {
+  outline-color: #7cc5f1;
+}
+
+/* A finger needs more room than a pointer, and there is less for words. */
+@media (max-width: 719px) {
+  :is(
+      .druxt-example-note,
+      .druxt-example-raw,
+      .druxt-example-drawer,
+      [data-druxt-example='layer']
+    )
+    .druxt-example-action {
+    min-height: 44px;
+  }
+  :is(.druxt-example-note, [data-druxt-example='layer'])
+    .druxt-example-icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .druxt-example-note__head {
+    padding: 4px 4px 0 16px;
+  }
+  .druxt-example-note .druxt-example-note__body {
+    padding-left: 16px;
+  }
+  .druxt-example-note__actions {
+    padding-left: 6px;
+  }
+  .druxt-example-raw .druxt-example-raw__request {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .druxt-example-raw .druxt-example-raw__request dd {
+    margin-bottom: 6px;
+  }
+  .druxt-example-raw .druxt-example-raw__status p {
+    gap: 10px;
+  }
+  .druxt-example-raw .druxt-example-raw__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .druxt-example-raw .druxt-example-raw__status .druxt-example-action {
+    justify-content: center;
+    min-width: 44px;
+  }
+}
+
+/* With no JavaScript a note is its words, and a link to its file. */
+@media (scripting: none) {
+  .druxt-example-note button {
+    display: none !important;
+  }
+}
+
+/* A few lines of code a note has of its own. */
+.druxt-example-note .druxt-example-note__sample {
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #16202b;
+  color: #e5ecf1;
+  font: 13px/1.65 var(--druxt-example-mono);
+  white-space: pre;
+}
+.druxt-example-note__sample > * {
+  margin: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* The part of the page a step is about. */
+.druxt-example-lit {
+  outline: 4px solid var(--druxt-example-button) !important;
+  outline-offset: 4px;
+  animation: druxt-example-lit 700ms ease-in-out 3 alternate;
+}
+@keyframes druxt-example-lit {
+  to {
+    outline-offset: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .druxt-example-lit {
+    animation: none;
+  }
+  .druxt-example-switch::after {
+    transition: none;
+  }
+}
+
+/* The other components. */
+.druxt-example-drawer .druxt-example-action {
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.druxt-example-view-modes button,
+.druxt-example-reset button {
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--druxt-example-paper);
+  border: 1px solid #76869a;
+  border-radius: 8px;
+  color: var(--druxt-example-ink);
+  font: 500 14px/1 var(--druxt-example-font);
+  cursor: pointer;
+}
+.druxt-example-view-modes button[aria-pressed='true'] {
+  border-color: var(--druxt-example-accent);
+  background: var(--druxt-example-accent);
+  color: var(--druxt-example-accent-text);
+}
+.druxt-example-reset__dialog {
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--druxt-example-line);
+  border-radius: 14px;
+  background: var(--druxt-example-paper);
+  color: var(--druxt-example-ink);
+}

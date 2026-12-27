@@ -1,0 +1,194 @@
+import { TextEncoder } from 'util'
+import 'regenerator-runtime/runtime'
+import { addressOf, ask, scrub, sizeOf } from '../../src/runtime/ask'
+
+const page = 'https://shop.example.com/en/recipes'
+
+describe('addressOf', () => {
+  const of = (path, base) => addressOf(path, { base, page })
+
+  test("is on this site, or on the site's Drupal", () => {
+    expect(of('/jsonapi/node/recipe?include=uid&sort=-title')).toEqual({
+      request: '/jsonapi/node/recipe?include=uid&sort=-title',
+      href: 'https://shop.example.com/jsonapi/node/recipe?include=uid&sort=-title',
+      path: '/jsonapi/node/recipe',
+      query: [
+        ['include', 'uid'],
+        ['sort', '-title'],
+      ],
+    })
+    expect(of('/jsonapi', 'https://api.example.com/drupal/')).toMatchObject({
+      request: '/jsonapi',
+      href: 'https://api.example.com/drupal/jsonapi',
+    })
+    expect(
+      of('https://api.example.com/jsonapi', 'https://api.example.com')
+    ).toMatchObject({ request: '/jsonapi' })
+    // This site's own, where its Drupal is somewhere else.
+    expect(
+      of('https://shop.example.com/jsonapi', 'https://api.example.com')
+    ).toMatchObject({
+      request: 'https://shop.example.com/jsonapi',
+      href: 'https://shop.example.com/jsonapi',
+    })
+    expect(addressOf('/jsonapi').href).toBe('http://localhost/jsonapi')
+  })
+
+  test.each([
+    'https://elsewhere.example.com/jsonapi',
+    '//elsewhere.example.com/jsonapi',
+    '/\\elsewhere.example.com/jsonapi',
+    'http://shop.example.com/jsonapi',
+    'javascript:alert(1)',
+    'data:application/json,{}',
+    'https://',
+  ])('is nowhere for %s', (path) => {
+    expect(of(path)).toBeNull()
+  })
+
+  test('has no way to say another site with its slashes', () => {
+    expect(
+      of('https://shop.example.com//elsewhere.example.com/x')
+    ).toMatchObject({ request: '/elsewhere.example.com/x' })
+  })
+
+  test('has no credential in any of its parts', () => {
+    const address = of('/jsonapi?access_token=abc123&page[limit]=3')
+    expect(JSON.stringify(address)).not.toMatch(/abc123|access_token/)
+    expect(address.query).toEqual([['page[limit]', '3']])
+  })
+})
+
+test('scrub takes the credentials out of an answer, and leaves the rest', () => {
+  const link = 'https://api.example.com/jsonapi?include=uid&access_token=abc#x'
+  const answer = {
+    data: [
+      { id: 1, attributes: { title: 'A token of thanks?', nothing: null } },
+    ],
+    links: { self: { href: link } },
+    text: '<a href="/x?a=1&amp;session=abc">',
+    csrf_token: 'abc',
+    password: ['kept as it is no text'],
+    count: 2,
+  }
+  const clean = scrub(answer)
+  expect(JSON.stringify(clean)).not.toContain('abc')
+  expect(clean).toMatchObject({
+    data: answer.data,
+    links: {
+      self: {
+        href: 'https://api.example.com/jsonapi?include=uid&access_token=…#x',
+      },
+    },
+    csrf_token: '…',
+    password: answer.password,
+    count: 2,
+  })
+})
+
+test('sizeOf is in the unit that suits', () => {
+  expect([12, 51200, 2.34e6].map(sizeOf)).toEqual(['12 B', '51 KB', '2.3 MB'])
+})
+
+describe('ask', () => {
+  beforeAll(() => (global.TextEncoder = TextEncoder))
+  afterAll(() => delete global.TextEncoder)
+
+  const address = { request: '/jsonapi/node/page' }
+  const answers = (response) => ({ get: jest.fn(async () => response) })
+  const fails = (response) => ({
+    get: jest.fn(async () => {
+      throw Object.assign(new Error('x'), { response })
+    }),
+  })
+
+  test('gets the address with the client, and says how it went', async () => {
+    const data = { data: [{ id: 'é' }] }
+    const axios = answers({
+      data,
+      status: 200,
+      statusText: 'OK',
+      headers: { 'set-cookie': 'SESS=1' },
+      config: { headers: { Authorization: 'Bearer abc' } },
+      request: { responseText: JSON.stringify(data) },
+    })
+    const result = await ask(axios, address)
+    expect(axios.get).toHaveBeenCalledWith('/jsonapi/node/page', {
+      headers: { Accept: 'application/vnd.api+json' },
+    })
+    expect(result).toEqual({
+      status: 200,
+      reason: 'OK',
+      ok: true,
+      ms: expect.any(Number),
+      size: '22 B',
+      data,
+      message: '',
+      errors: [],
+      // The site sends a header of its own with it.
+      canOpen: false,
+    })
+    expect(JSON.stringify(result)).not.toMatch(/SESS|Bearer/)
+  })
+
+  test.each([
+    [{ data: [] }, 'empty'],
+    [{ data: null }, 'empty'],
+    [{ data: { id: 1 } }, ''],
+    [{ links: {} }, ''],
+    ['<!doctype html>', 'notJson'],
+    ['', 'notJson'],
+  ])('says so of an answer with nothing in it: %j', async (data, message) => {
+    const result = await ask(answers({ data, status: 200 }), address)
+    expect(result).toMatchObject({ message, ok: true })
+  })
+
+  test.each([
+    [401, 'denied'],
+    [403, 'denied'],
+    [404, 'notFound'],
+    [503, 'resetting'],
+    [500, 'failed'],
+  ])(
+    'reads a %i as %s, with what Drupal says of it',
+    async (status, message) => {
+      const data = {
+        errors: [
+          {
+            title: 'Forbidden',
+            detail: "The 'access x' permission is needed.",
+          },
+          { title: 'Only a title' },
+          {},
+        ],
+      }
+      const result = await ask(fails({ data, status }), address)
+      expect(result).toMatchObject({
+        status,
+        message,
+        ok: false,
+        errors: ["The 'access x' permission is needed.", 'Only a title'],
+      })
+      const page = await ask(fails({ data: '<html>', status }), address)
+      expect(page).toMatchObject({ data: undefined, errors: [], message })
+    }
+  )
+
+  test('can be opened by itself with none but the usual headers', async () => {
+    const headers = { Accept: 'x', 'Content-Type': 'x', common: { X: 1 } }
+    const response = { data: {}, status: 200, config: { headers } }
+    expect(await ask(answers(response), address)).toMatchObject({
+      canOpen: true,
+    })
+  })
+
+  test('says when there was no answer at all', async () => {
+    expect(await ask(fails(), address)).toEqual({
+      ms: expect.any(Number),
+      message: 'noAnswer',
+      errors: [],
+      ok: false,
+      canOpen: true,
+    })
+  })
+})

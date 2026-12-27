@@ -23,6 +23,7 @@ Ksection
 Lando
 Licence
 lndo
+localgov
 LOCKFILES
 markdownlint
 mise
@@ -31,6 +32,8 @@ Nuxt
 nvm
 nvmrc
 opencode
+SESS
 siroc
+slashless
 webcontainer
 yamllint

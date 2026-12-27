@@ -44,8 +44,13 @@ and OpenCode. Where a tool has no MCP support, use
 | Path                  | Purpose                                                             |
 | --------------------- | ------------------------------------------------------------------- |
 | `src/index.js`        | The Nuxt module                                                     |
+| `src/components/`     | What an example puts in its pages, as Druxt modules                 |
+| `src/runtime/`        | The tools in the page, with their words and the request log         |
+| `src/runtime/layer/`  | What is drawn when a visitor asks for it, loaded then               |
+| `src/assets/`         | The stylesheet                                                      |
 | `src/server/`         | What the module uses while Nuxt starts, builds and serves           |
 | `src/start/`          | What an example's `npm run dev` runs. Plain Node, copied to `dist/` |
+| `templates/`          | The Nuxt plugin, which Nuxt fills in                                |
 | `test/`               | Unit tests, in the layout of `src/`                                 |
 | `test/pack-check.cjs` | Loads the package from its tarball, in the build jobs               |
 | `.changeset/`         | Changes that no stable release has yet, and the changelog's format  |
@@ -57,7 +62,7 @@ and OpenCode. Where a tool has no MCP support, use
 
 ```bash
 npm install          # dependencies, and enables the git hooks
-npm run build        # siroc and a copy of src/start, to dist/
+npm run build        # siroc, and a copy of the styles and src/start, to dist/
 npm test             # jest, coverage floor enforced
 npm run lint         # every linter except prose
 npm run lint:prose   # Vale, after `npm run lint:prose:install`
@@ -69,4 +74,4 @@ npm run changeset    # records a change for the changelog and the version
 Pinned in `.mise.toml`. Node is held at 16.20.1, the oldest version the package
 supports, and the lint tooling at versions that still run there. A bump to
 either is a planned change, so Renovate doesn't offer it. The unit tests run on
-Node 22 as well.
+Node 22 as well, and on the first Druxt version of each part of the peer range.
