@@ -2,9 +2,7 @@
 # CI for @druxt/example-tools.
 #
 # GitHub Actions (.github/workflows/ci.yml) runs the same lint, test and build
-# set. Keep the two in step. Nothing on the GitHub side lints a workflow before
-# it is pushed, so a broken one is discovered by it failing to run. lint:yaml
-# runs actionlint over .github/workflows/ here instead.
+# set. Keep the two in step.
 #
 # Secret scanning is gitleaks, not GitLab's Security/Secret-Detection template.
 # That template is an Ultimate-tier feature: on a non-Ultimate instance the
@@ -135,7 +133,8 @@ lint:yaml:
 # The merge request's own commits, not the whole history, and its title. This
 # repository squash-merges, so the title becomes the merge commit's subject,
 # and a prose title breaks the next push to the target branch on a commit
-# message nobody can edit any more.
+# message nobody can edit any more. A push to a release branch has its own new
+# commits checked. The push that creates one has no commit to start from.
 lint:commit:
   extends: .node
   stage: lint
@@ -144,15 +143,21 @@ lint:commit:
     GIT_DEPTH: 0
   rules:
     - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH =~ /\.x$/ && $CI_COMMIT_BEFORE_SHA !~ /^0+$/
   script:
     - section_start "commitlint" "Validating commit messages"
-    - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
-    - npm run lint:commit -- --from "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" --to HEAD --verbose
+    - |
+      from="$CI_COMMIT_BEFORE_SHA"
+      if [ -n "${CI_MERGE_REQUEST_IID:-}" ]; then
+        git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+        from="origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      fi
+      npm run lint:commit -- --from "$from" --to HEAD --verbose
     - section_end "commitlint"
     # The script reads CI_MERGE_REQUEST_TITLE. GitLab's default squash message
     # is the title unchanged, so no number is appended on this side.
     - section_start "title" "Validating the merge request title"
-    - bash .gitlab/scripts/check-title.sh
+    - if [ -n "${CI_MERGE_REQUEST_IID:-}" ]; then bash .gitlab/scripts/check-title.sh; fi
     - section_end "title"
 
 # The work is the author's. No commit, merge request description or tracked

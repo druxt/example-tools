@@ -71,10 +71,27 @@ const PRIVATE_HOST = [
  * remote usually carries it - `https://oauth2:TOKEN@host/path` - and
  * capturing `oauth2` instead of the host let the whole URL through.
  */
+// A Drupal stream wrapper such as `private://css` names a directory, so it has
+// no host. `porcelain` is the example in Drupal's own settings file.
 // The bracket class takes dots as well as hex: an IPv4-mapped literal such as
 // [::ffff:10.0.0.8] is a bracketed host that carries an RFC1918 address.
 const URL_HOST =
-  /(?:[a-z][a-z0-9+.-]*:\/\/(?:[^/@\s]*@)?|\bgit@)(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)/g
+  /(?:[a-z][a-z0-9+.-]*(?<!\b(?:porcelain|private|public|temporary)):\/\/(?:[^/@\s]*@)?|\bgit@)(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)/g
+
+/**
+ * An SCP-style git remote, `user@host:path`.
+ *
+ * `git` is the usual account and not the only valid one, so
+ * `deploy@10.0.0.8:team/repo.git` is a private host in a form the pattern
+ * above never sees. The colon and something after it are required, and that
+ * is what separates a remote from a version such as `eslint@10.0.0`, whose
+ * host would otherwise read as an RFC1918 address.
+ *
+ * A package specifier such as `name@npm:other` or `image@sha256:0a1b` has the
+ * same shape, so the words that start one are not hosts.
+ */
+const SCP_HOST =
+  /\b[A-Za-z0-9._-]+@(?!(?:file|github|link|npm|patch|portal|sha\d+|workspace):)(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+):(?=[^\s:])/g
 
 /**
  * The IPv4 address inside an IPv4-mapped IPv6 literal, else the host as given.
@@ -119,15 +136,24 @@ export function mappedToIpv4(host) {
 export function findPrivateRefs(text) {
   const found = []
   text.split('\n').forEach((line, index) => {
-    for (const match of line.matchAll(URL_HOST)) {
-      const host = mappedToIpv4(
-        match[1].replace(/^\[|\]$/g, '').replace(/[.:]+$/, '')
-      )
-      if (ALLOWED.some((pattern) => pattern.test(host))) {
-        continue
-      }
-      if (PRIVATE_HOST.some((pattern) => pattern.test(host))) {
-        found.push({ line: index + 1, host })
+    // A host written as `https://user@host:8080/` matches both patterns, so
+    // the same host on the same line is reported once.
+    const seen = new Set()
+    for (const pattern of [URL_HOST, SCP_HOST]) {
+      for (const match of line.matchAll(pattern)) {
+        const host = mappedToIpv4(
+          match[1].replace(/^\[|\]$/g, '').replace(/[.:]+$/, '')
+        )
+        if (seen.has(host)) {
+          continue
+        }
+        if (ALLOWED.some((candidate) => candidate.test(host))) {
+          continue
+        }
+        if (PRIVATE_HOST.some((candidate) => candidate.test(host))) {
+          seen.add(host)
+          found.push({ line: index + 1, host })
+        }
       }
     }
   })
@@ -136,9 +162,10 @@ export function findPrivateRefs(text) {
 
 /**
  * Lockfile entries resolving outside the repository, with the line each sits
- * on. A `file:` specifier and a bare `../` both name the author's disk; an
- * `npm` registry URL and a plain version do not. Neither does a path that stays
- * inside, such as an example application's link to the package at the root.
+ * on. An absolute path does, with `file:` or without, and so does a relative
+ * one that climbs past the root. A registry URL and a plain version do not.
+ * Neither does a path that stays inside, such as an example application's link
+ * to the package at the root.
  *
  * @param {string} text - The lockfile.
  * @param {string} depth - Its directory, from the repository's root.
@@ -146,11 +173,13 @@ export function findPrivateRefs(text) {
 export function findEscapingPaths(text, depth = '') {
   const found = []
   text.split('\n').forEach((line, index) => {
-    const match = line.match(
-      /"(?:resolved|version)":\s*"(?:file:)?(\.\.?\/[^"]*)"/
-    )
-    if (match && path.normalize(path.join(depth, match[1])).startsWith('..')) {
-      found.push({ line: index + 1, target: match[1] })
+    const match = line.match(/"(?:resolved|version)":\s*"(?:file:)?([^"]*)"/)
+    if (!match) return
+    const [, target] = match
+    // npm writes a lockfile with forward slashes on every system.
+    const [first] = path.posix.join(depth, target).split('/')
+    if (path.win32.isAbsolute(target) || first === '..') {
+      found.push({ line: index + 1, target })
     }
   })
   return found
@@ -169,41 +198,79 @@ export function trackedFiles(root = ROOT) {
 }
 
 /**
+ * What a commit would publish, where the working copy is something else: the
+ * text of each file with changes that are not staged. A submodule or a file in
+ * conflict has no staged text.
+ */
+const stagedTexts = (root) => {
+  const git = (...args) =>
+    execFileSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+  const names = git('diff', '--name-only', '--no-renames', '-z').split('\0')
+  const text = (file) => {
+    try {
+      return git('show', `:${file}`)
+    } catch {
+      return ''
+    }
+  }
+  return new Map(names.filter(Boolean).map((file) => [file, text(file)]))
+}
+
+/**
  * The rule's own source and test state private hosts on purpose - the
  * patterns here, the examples there. Nothing else gets an exemption:
  * an opt-out marker anyone could paste would eventually be pasted over
  * a real leak.
  */
-const SELF = ['scripts/lint-private-refs.mjs', 'test/private-refs.test.js']
+const SELF = [
+  'scripts/lint-private-refs.mjs',
+  'test/private-refs.test.js',
+  'test/scripts/private-refs.test.js',
+]
 
 export function lintPrivateRefs(root = ROOT) {
-  const problems = []
-  for (const file of trackedFiles(root)) {
-    if (SELF.includes(file)) {
-      continue
-    }
+  const problems = new Set()
+  const staged = stagedTexts(root)
+  const read = (file) => {
     const absolute = path.join(root, file)
-    let text
     try {
-      text = fs.readFileSync(absolute, 'utf8')
+      // Git tracks symbolic links, and reading one follows it. A link to a
+      // character device such as /dev/zero never reaches end of file, so the
+      // read below would exhaust memory before the NUL check could reject it.
+      if (!fs.lstatSync(absolute).isFile()) {
+        return ''
+      }
+      return fs.readFileSync(absolute, 'utf8')
     } catch {
-      continue
+      return ''
     }
+  }
+  const texts = trackedFiles(root)
+    .filter((file) => !SELF.includes(file))
+    .flatMap((file) => [
+      [file, read(file)],
+      [file, staged.get(file) || ''],
+    ])
+  for (const [file, text] of texts) {
     if (text.includes('\0')) {
       continue
     }
     for (const hit of findPrivateRefs(text)) {
-      problems.push(`${file}:${hit.line}: ${hit.host}`)
+      problems.add(`${file}:${hit.line}: ${hit.host}`)
     }
     if (LOCKFILES.includes(path.basename(file))) {
       for (const hit of findEscapingPaths(text, path.dirname(file))) {
-        problems.push(
+        problems.add(
           `${file}:${hit.line}: ${hit.target} (outside the repository)`
         )
       }
     }
   }
-  return problems
+  return [...problems]
 }
 
 export function main(root = ROOT) {

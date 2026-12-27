@@ -15,7 +15,7 @@
       "pinDigests": true
     },
     {
-      "description": "Freeze the build stack. These are the last versions that run on Nuxt 2, Vue 2 and Node 16, and move together in one planned change.",
+      "description": "Freeze the build stack and the linters. These are the last versions that run on Nuxt 2, Vue 2 and Node 16, and move together in one planned change.",
       "matchManagers": ["npm"],
       "matchPackageNames": [
         "node",
@@ -26,6 +26,13 @@
         "eslint",
         "vue",
         "vue-template-compiler",
+        "cspell",
+        "eslint-config-prettier",
+        "eslint-plugin-nuxt",
+        "eslint-plugin-vue",
+        "knip",
+        "markdownlint-cli2",
+        "prettier",
         "@commitlint/cli",
         "@commitlint/config-conventional"
       ],

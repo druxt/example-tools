@@ -21,6 +21,9 @@ describe('colorStyles', () => {
     expect(() => colorStyles({ background: 'red' })).toThrow(
       /no "background".*bar, barText/
     )
+    expect(() => colorStyles({ constructor: 'red' })).toThrow(
+      'no "constructor"'
+    )
   })
 
   test('takes one value for each', () => {

@@ -23,7 +23,7 @@ export const COLORS = {
  */
 export const colorStyles = (colors = {}) => {
   const rules = Object.entries(colors).map(([name, value]) => {
-    if (!COLORS[name]) {
+    if (!Object.prototype.hasOwnProperty.call(COLORS, name)) {
       throw new Error(
         `druxtExample.colors has no "${name}". It has: ${Object.keys(
           COLORS

@@ -35,8 +35,13 @@ fi
 
 # GitLab keeps a draft marker in the title itself and strips it when the
 # merge request is marked ready, so it is not part of the eventual subject.
-# GitHub holds draft state in a flag and never prefixes the title.
-stripped="$(printf '%s' "$title" | sed -E 's/^[[:space:]]*(\[?(Draft|WIP)\]?)[[:space:]]*:?[[:space:]]*//I')"
+# GitHub holds draft state in a flag, and a marker typed into the title there
+# stays in the subject. So it goes from GitLab's own variable alone.
+stripped="$title"
+if [ -z "${MERGE_REQUEST_TITLE:-}" ]; then
+  draft='[Dd][Rr][Aa][Ff][Tt]'
+  stripped="$(printf '%s' "$title" | sed -E "s/^[[:space:]]*(\[$draft\]|\($draft\)|$draft:)[[:space:]]*//")"
+fi
 
 if [ -z "$stripped" ]; then
   echo "[FAIL] the title is a draft marker and nothing else: \"$title\"." >&2

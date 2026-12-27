@@ -3,6 +3,9 @@
 # tracked files. The work is the author's; a tool takes no credit for it.
 #
 # Usage: check-attribution.sh [--files-only] [<base-sha>]
+#        check-attribution.sh --message <file>
+#
+# With --message only that commit message is read, as the commit-msg hook does.
 #
 # Commits: the range <base>..HEAD. Without an argument the base is read from
 # ATTRIBUTION_BASE_SHA, then CI_MERGE_REQUEST_DIFF_BASE_SHA, then
@@ -26,10 +29,19 @@ set -uo pipefail
 
 files_only=0
 base=""
+message=""
+if [ "${1:-}" = --message ]; then
+  message="${2:-}"
+  if [ ! -f "$message" ]; then
+    echo "[ERROR] --message needs the file of a commit message." >&2
+    exit 2
+  fi
+  shift 2
+fi
 for arg in "$@"; do
   case "$arg" in
     --files-only) files_only=1 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) base="$arg" ;;
   esac
 done
@@ -49,6 +61,16 @@ footer="generated (with|by).*(${tools}|\\bai\\b)"
 session='claude-'"session:|claude\\.ai/code/session"
 address='noreply'"@anthropic\\.com"
 pattern="(${trailer})|(${footer})|(${session})|(${address})"
+
+# What git leaves out of a commit is no part of its message: the comments, and
+# the diff that `git commit --verbose` puts below the scissors line.
+if [ -n "$message" ]; then
+  hits="$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$message" | grep -iE "$pattern" || true)"
+  [ -z "$hits" ] && exit 0
+  printf '%s\n' "$hits" | sed 's/^/[FAIL] commit message: /' >&2
+  echo "[FAIL] The work is the author's; remove the credit." >&2
+  exit 1
+fi
 
 failures=0
 report() {

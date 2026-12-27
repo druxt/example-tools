@@ -1,5 +1,7 @@
 const { execFileSync } = require('node:child_process')
+const { rmSync } = require('node:fs')
 const { join } = require('node:path')
+const { cleanEnv, repository } = require('./repository.cjs')
 
 // The rule is an ES module and the package is CommonJS, so it runs in a real
 // node process here, which is also how the lint:private script runs it.
@@ -18,7 +20,7 @@ const call = (name, ...args) =>
         name,
         ...args,
       ],
-      { encoding: 'utf8' }
+      { encoding: 'utf8', env: cleanEnv() }
     )
   )
 
@@ -77,6 +79,29 @@ describe('findPrivateRefs', () => {
 
   test('finds a host with no dot in its name', () => {
     expect(hostsIn('https://buildserver/project')).toEqual(['buildserver'])
+    expect(hostsIn('private://css/a.css public://image.png')).toEqual([])
+  })
+
+  test('finds an SCP-style remote whose account is not git', () => {
+    expect(hostsIn('deploy@10.0.0.8:team/repo.git')).toEqual(['10.0.0.8'])
+    expect(hostsIn('git@gitlab.example.local:druxt/x.git')).toEqual([
+      'gitlab.example.local',
+    ])
+    expect(hostsIn('git@github.com:druxt/x.git')).toEqual([])
+  })
+
+  test('reads a version spec as a version, not as a host', () => {
+    // The SCP pattern needs a colon and a path after the host, which is what
+    // keeps `10.0.0` here from reading as an RFC1918 address.
+    expect(hostsIn('eslint@10.0.0')).toEqual([])
+    expect(hostsIn('node@16.20.1 yarn@1.22.22 @druxt/dui@0.1.0')).toEqual([])
+    expect(hostsIn('a@npm:b @x/a@file:vendor image@sha256:0a1b')).toEqual([])
+  })
+
+  test('reports a host once when both forms match it', () => {
+    expect(hostsIn('https://user@192.168.1.1:8080/path')).toEqual([
+      '192.168.1.1',
+    ])
   })
 })
 
@@ -99,5 +124,37 @@ describe('findEscapingPaths', () => {
     expect(
       call('findEscapingPaths', entry('https://registry.npmjs.org/a/-/a.tgz'))
     ).toEqual([])
+    expect(
+      call('findEscapingPaths', entry('file:../..cache/dep'), 'example')
+    ).toEqual([])
+  })
+
+  test('finds the parent directory itself, and an absolute path', () => {
+    for (const target of ['..', '/tmp/x.tgz', 'C:/tmp/x.tgz']) {
+      expect(call('findEscapingPaths', entry(`file:${target}`))).toEqual([
+        { line: 2, target },
+      ])
+    }
+  })
+})
+
+describe('lintPrivateRefs', () => {
+  const { root, git, write } = repository()
+
+  test('reads what is staged as well as what is on disk', () => {
+    write('a.md', 'http://10.0.0.8/')
+    write('gone.md', 'http://10.0.0.9/')
+    git('add', '.')
+    write('a.md', 'nothing')
+    rmSync(join(root, 'gone.md'))
+    write('b.md', 'nothing')
+    git('add', 'b.md')
+    write('b.md', 'http://192.168.1.1/')
+
+    expect(call('lintPrivateRefs', root)).toEqual([
+      'a.md:1: 10.0.0.8',
+      'b.md:1: 192.168.1.1',
+      'gone.md:1: 10.0.0.9',
+    ])
   })
 })
