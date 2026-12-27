@@ -84,15 +84,22 @@ test.describe('the example application', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Try it' }).click()
     const guide = page.getByRole('complementary', { name: 'Try it' })
-    const top = () => guide.evaluate((el) => el.getBoundingClientRect().top)
-    await expect.poll(top).toBe(64)
+    // From where the bar ends, which is lower on a page with a margin.
+    const below = () =>
+      guide.evaluate(
+        (el) =>
+          el.getBoundingClientRect().top -
+          document.querySelector('.druxt-example-bar').getBoundingClientRect()
+            .bottom
+      )
+    await expect.poll(below).toBe(12)
     // First in the head, where the package's own styles come after it.
     await page.evaluate(() => {
       const style = document.createElement('style')
       style.textContent = 'html { --druxt-example-panel-top: 80px }'
       document.head.prepend(style)
     })
-    await expect.poll(top).toBe(132)
+    await expect.poll(below).toBe(80)
   })
 
   test('matches the committed baseline @visual', async ({ page }) => {

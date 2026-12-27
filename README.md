@@ -149,7 +149,8 @@ With no other example to go to, or `examples: false`, the name is plain text.
 ### A bar that scrolls away
 
 With `sticky: false` the bar scrolls away with the page. A site's own sticky header
-then goes to the top of the window, and so do the panels.
+then goes to the top of the window, and so do the panels. A very short window, such
+as one at 400% zoom, gets the same.
 
 ### The example's own control
 

@@ -295,6 +295,17 @@ const labelOf = (box, names, { bar, width, x, y }) => {
 }
 
 /**
+ * As much of a box as is inside the page's own width. One past the edge, as in
+ * a row that scrolls, would make the page wider, and a phone then lays out
+ * the bar's menu for that width, below the screen.
+ */
+const inPage = (box, { width, x }) => {
+  const left = Math.max(box.left, x)
+  const end = Math.min(box.left + box.width, x + width)
+  return end > left ? { ...box, left, width: end - left } : null
+}
+
+/**
  * The parts by the box they take up: those with the same box are one group.
  *
  * @param {object[]} parts - What is on the page, each after what it is in.
@@ -321,13 +332,13 @@ export const layout = (
     box = boxOf,
   } = {}
 ) => {
-  const groups = []
+  const all = []
   for (const part of parts) {
     const { el, kind } = part
     if (
       kind === 'component' &&
       INLINE.test(el.tagName) &&
-      groups.some(({ parts: [outer] }) => outer.el.contains(el))
+      all.some(({ parts: [outer] }) => outer.el.contains(el))
     ) {
       continue
     }
@@ -340,12 +351,15 @@ export const layout = (
       width: seen.width,
       height: seen.height,
     }
-    const same = groups.find(
+    const same = all.find(
       (group) => near(group.box, at) && group.parts[0].el.contains(el)
     )
     if (same) same.parts.push(part)
-    else groups.push({ box: at, parts: [part] })
+    else all.push({ box: at, parts: [part] })
   }
+  const groups = all
+    .map((group) => ({ ...group, box: inPage(group.box, { width, x }) }))
+    .filter((group) => group.box)
 
   // The innermost part under the pointer.
   const under = over

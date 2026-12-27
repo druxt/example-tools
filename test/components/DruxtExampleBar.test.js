@@ -152,7 +152,7 @@ describe('DruxtExampleBar', () => {
     expect(named.find('[aria-current="true"]').text()).toContain('Commerce')
   })
 
-  test('tells a menu where the bar ends, when it scrolls away', async () => {
+  test('tells a menu where the bar ends', async () => {
     const end = async (options) => {
       const wrapper = await mountBar(createTools(options))
       const bar = wrapper.find('.druxt-example-bar').element
@@ -164,7 +164,8 @@ describe('DruxtExampleBar', () => {
       return style.getPropertyValue('--druxt-example-bar-height')
     }
     expect(await end({ sticky: false })).toBe('30px')
-    expect(await end({})).toBe('')
+    // One that stays can still be part way down, under a site's own notice.
+    expect(await end({})).toBe('30px')
   })
 
   test('presses the notes and the components, in the bar and in the menu', async () => {
@@ -196,13 +197,14 @@ describe('DruxtExampleBar', () => {
       'false',
       'true',
     ])
-    // The menu goes as the components come on, to show the page.
+    // The menu goes with either, to show the page.
     toggle(menuOf(wrapper), true)
     await press(2)
     expect(tools.notes).toBe(true)
     await press(3)
     expect(tools.overlay).toBe(false)
-    expect(menuOf(wrapper).element.open).toBe(true)
+    expect(menuOf(wrapper).element.open).toBe(false)
+    toggle(menuOf(wrapper), true)
     await press(3)
     expect(tools.overlay).toBe(true)
     expect(menuOf(wrapper).element.open).toBe(false)

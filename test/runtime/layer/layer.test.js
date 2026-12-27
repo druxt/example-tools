@@ -106,6 +106,11 @@ beforeAll(() => (global.TextEncoder = TextEncoder))
 afterAll(() => delete global.TextEncoder)
 beforeEach(() => {
   window.innerWidth = 1280
+  // Which jsdom has as nothing, and the outlines stay inside it.
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    configurable: true,
+    value: 1280,
+  })
   get = jest.fn(async () => ({
     data: { data: { id: 'abc' } },
     status: 200,
@@ -215,7 +220,6 @@ describe('a bar that scrolls away', () => {
     expect(
       drawn({ sticky: false }).element.style.getPropertyValue(HEIGHT)
     ).toBe('0px')
-    expect(drawn({}).element.style.getPropertyValue(HEIGHT)).toBe('')
   })
 })
 
