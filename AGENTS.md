@@ -34,6 +34,8 @@
   everyone else.
 - **Both pipelines run the same checks.** A job added to
   `.github/workflows/ci.yml` goes in `.gitlab-ci.yml` too, and the other way.
+  The visual comparison is the exception: it runs on GitLab only, because its
+  baselines come from that runner and GitHub's draws differently.
 
 ## Druxt docs
 

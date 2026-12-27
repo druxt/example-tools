@@ -22,7 +22,7 @@ function readDotenvBaseUrl() {
 const baseUrl =
   process.env.DRUXT_BASE_URL ||
   readDotenvBaseUrl() ||
-  'http://druxt-example.ddev.site'
+  'http://druxt-example-tools.ddev.site'
 
 export default {
   head: {

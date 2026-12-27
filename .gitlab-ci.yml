@@ -453,6 +453,7 @@ preview:live:
     PREVIEW_DIR: example/nuxt/dist
     PREVIEW_KEEP_ALIVE_MINUTES: '55'
     PREVIEW_LABEL: 'Example application'
+    PREVIEW_NOTE: 'It is the generated site, without its Drupal: Raw JSON:API has nothing to ask.'
   rules:
     - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
       when: manual
