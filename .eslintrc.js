@@ -5,7 +5,13 @@ module.exports = {
   root: true,
   // The build's output, and templates that are not JavaScript until Nuxt
   // renders them.
-  ignorePatterns: ['coverage/', 'dist/', 'templates/'],
+  ignorePatterns: [
+    '.nuxt/',
+    'coverage/',
+    'dist/',
+    'example/drupal/',
+    'templates/',
+  ],
   env: { browser: true, es6: true, node: true },
   parserOptions: { ecmaVersion: 2022, sourceType: 'module' },
   extends: [
@@ -19,6 +25,11 @@ module.exports = {
     {
       files: ['*.test.js', 'test/**/*.js'],
       env: { jest: true },
+    },
+    {
+      // Nuxt names a page by its path, and the first one is `index`.
+      files: ['example/nuxt/pages/**/*.vue'],
+      rules: { 'vue/multi-word-component-names': 'off' },
     },
   ],
 }

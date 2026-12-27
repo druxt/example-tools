@@ -1,11 +1,14 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 #
 # The filters leave the module, the tooling and the pipelines, which is what a
-# reviewer can act on.
+# reviewer can act on. The rest is Composer's, npm's or Playwright's.
 language: en-AU
 reviews:
   path_filters:
     - '!**/package-lock.json'
+    - '!**/composer.lock'
+    - '!example/drupal/web/**'
+    - '!test/e2e/__snapshots__/**'
   auto_review:
     enabled: true
     drafts: false

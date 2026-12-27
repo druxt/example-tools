@@ -4,11 +4,14 @@ node_modules/
 
 # Build output, and what `npm pack` writes
 dist/
+.nuxt/
 *.tgz
 
 # Test and lint output
 coverage/
 reports/
+test-results/
+playwright-report/
 .eslintcache
 
 # Vale and its styles, installed by .gitlab/scripts/install-vale.sh

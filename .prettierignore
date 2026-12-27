@@ -2,6 +2,10 @@ node_modules/
 dist/
 coverage/
 reports/
+test-results/
+playwright-report/
+.nuxt/
+example/drupal/
 
 # Lodash templates are not JavaScript until Nuxt renders them.
 templates/

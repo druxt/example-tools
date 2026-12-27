@@ -11,9 +11,10 @@
     "MD041": false
   },
   "ignores": [
-    "node_modules/**",
-    "dist/**",
+    "**/node_modules/**",
+    "**/dist/**",
     "coverage/**",
+    "example/drupal/**",
     ".vale/**",
     "CHANGELOG.md",
     ".changeset/**"
