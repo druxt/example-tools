@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@2/schema.json",
+  "entry": ["src/index.js", "scripts/*.mjs", "test/**/*.test.js"],
+  "project": ["src/**/*.js", "scripts/**/*.mjs"],
+  "ignoreDependencies": [
+    // Invoked by name from .gitlab-ci.yml and .github/workflows, never
+    // imported. knip does not parse pipeline YAML.
+    "jest-junit",
+    // Registered by Jest through a transform name string in jest.config.js
+    // rather than imported.
+    "esbuild-jest",
+    // The peers a site brings, installed here at the version the tests run
+    // against.
+    "druxt",
+    "vue"
+  ]
+}
