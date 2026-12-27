@@ -9,13 +9,15 @@ import {
   statSync,
 } from 'fs'
 import { dirname, join, relative, resolve, sep } from 'path'
+import { withoutEndSlash } from '../runtime/slashes'
 
 // The example's own code, by its path from the application's directory. No
 // part of the path starts with a dot, so neither `..` nor `.env` is one, and
 // only what a person wrote for the site has these endings.
 const FILE =
   /^(?:[\w@[\]-][\w@.[\]-]*\/)*[\w@[\]-][\w@.[\]-]*\.(?:vue|js|mjs|ts|css|less|sass|scss|json)$/
-const NOT = /(?:^|\/)(?:node_modules|dist|package-lock\.json)(?:\/|$)/
+// In any case, as some disks take NODE_MODULES for the same folder.
+const NOT = /(?:^|\/)(?:node_modules|dist|package-lock\.json)(?:\/|$)/i
 
 const isCode = (path) => FILE.test(path) && !NOT.test(path)
 
@@ -70,7 +72,16 @@ export const reader = (root) => (req, res) => {
   }
   res.setHeader('Content-Type', 'text/plain; charset=utf-8')
   res.setHeader('X-Content-Type-Options', 'nosniff')
-  createReadStream(path).pipe(res)
+  const text = createReadStream(path)
+  // One this server can't read, or that has gone since. Without a listener,
+  // the error would end the server.
+  text.once('error', () => {
+    if (res.headersSent) return res.destroy()
+    res.statusCode = 404
+    res.end()
+  })
+  res.once('close', () => text.destroy())
+  text.pipe(res)
 }
 
 // Where an example's own code is, in a Nuxt 2 application.
@@ -118,7 +129,8 @@ export const copyFiles = (root, to, more = []) => {
       )
       .forEach(copy)
   }
-  new Set([...PLACES, ...more]).forEach(copy)
+  const asked = [...PLACES, ...more].map(withoutEndSlash).filter(Boolean)
+  new Set(asked).forEach(copy)
 }
 
 // An editor's command and its own arguments, as in `code --wait`. A part with

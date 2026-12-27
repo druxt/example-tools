@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { EventEmitter } from 'events'
-import {
+import fs, {
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -51,6 +51,7 @@ const OTHERS = [
   'package-lock.json',
   'components',
   'components/Gone.vue',
+  'Node_Modules/a/index.js',
   '../secrets.json',
   'components/../nuxt.config.js',
   '/etc/passwd',
@@ -111,6 +112,43 @@ describe('reader', () => {
       await site.stop()
     }
   })
+
+  test('answers 404 for a file it cannot read, and stays up', async () => {
+    const real = fs.createReadStream
+    const failing = jest
+      .spyOn(fs, 'createReadStream')
+      .mockImplementationOnce(() => real(join(root, 'components/Gone.vue')))
+    const site = await listen(reader(root))
+    try {
+      expect((await get(`${site.url}/${FILE}`)).status).toBe(404)
+      expect((await get(`${site.url}/${FILE}`)).status).toBe(200)
+    } finally {
+      failing.mockRestore()
+      await site.stop()
+    }
+  })
+
+  test('ends an answer that fails part of the way', () => {
+    const text = Object.assign(new EventEmitter(), {
+      pipe: jest.fn(),
+      destroy: jest.fn(),
+    })
+    const reading = jest
+      .spyOn(fs, 'createReadStream')
+      .mockImplementationOnce(() => text)
+    const res = Object.assign(new EventEmitter(), {
+      headersSent: true,
+      setHeader: () => {},
+      destroy: jest.fn(),
+    })
+    reader(root)({ url: `/${FILE}` }, res)
+    reading.mockRestore()
+    text.emit('error', new Error('EIO'))
+    expect(res.destroy).toHaveBeenCalledTimes(1)
+    // The reader left.
+    res.emit('close')
+    expect(text.destroy).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('copyFiles', () => {
@@ -131,6 +169,13 @@ describe('copyFiles', () => {
     expect(existsSync(join(to, 'countries/uk.js'))).toBe(true)
     expect(existsSync(join(to, 'test/a.js'))).toBe(true)
     expect(existsSync(join(to, '.env'))).toBe(false)
+  })
+
+  test('takes a folder with a slash at its end, and not the whole site for no name', () => {
+    const to = join(root, 'dist/again')
+    copyFiles(root, to, ['countries/', '', '/'])
+    expect(existsSync(join(to, 'countries/uk.js'))).toBe(true)
+    expect(existsSync(join(to, 'test/a.js'))).toBe(false)
   })
 })
 

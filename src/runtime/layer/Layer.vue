@@ -1,8 +1,12 @@
 <!-- What the tools draw over the page: the components, the code of one, and
-     "Try it". A small Vue app of its own, at the end of the page. A panel's
-     code is loaded when it first opens. -->
+     "Try it". A small Vue app of its own, at the end of the page. The code of
+     each is loaded when it is first asked for. -->
 <template>
-  <div v-show="!tools.isAway" data-druxt-example="layer">
+  <div
+    v-show="!tools.isAway"
+    data-druxt-example="layer"
+    :class="{ 'druxt-example-has-panel': hasPanel }"
+  >
     <LayerOverlay
       v-if="tools.overlay && !tools.isAway"
       :inspector="inspector"
@@ -20,7 +24,6 @@
 
 <script>
 import { partAround } from '../inspector.js'
-import LayerOverlay from './Overlay.vue'
 import { barBottom } from './reveal.js'
 
 export default {
@@ -29,7 +32,7 @@ export default {
   components: {
     LayerCode: () => import('./Code.vue'),
     LayerGuide: () => import('./Guide.vue'),
-    LayerOverlay,
+    LayerOverlay: () => import('./Overlay.vue'),
   },
 
   props: {
@@ -44,6 +47,9 @@ export default {
 
   computed: {
     tools: ({ $druxtExample }) => $druxtExample,
+    hasPanel: ({ tools }) =>
+      !tools.isAway &&
+      !!(tools.selected || (tools.guide && tools.steps.length)),
   },
 
   watch: {

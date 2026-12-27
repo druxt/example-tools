@@ -141,11 +141,16 @@ describe('Layer', () => {
           return found.exists() && found.isVisible()
         }
       )
+    // What gives the end of a phone's page room to come out from under one.
+    const hasPanel = () => wrapper.classes('druxt-example-has-panel')
     expect(all()).toEqual([false, false, false])
     tools.toggleOverlay()
+    await settle()
+    expect(hasPanel()).toBe(false)
     tools.toggleGuide()
     await settle()
     expect(all()).toEqual([true, false, true])
+    expect(hasPanel()).toBe(true)
     // It was asked for, so it has the keyboard.
     expect(document.activeElement.getAttribute('aria-label')).toBe('Close')
     await button(wrapper, 'Show the code of DruxtMenu').trigger('click')
@@ -162,6 +167,7 @@ describe('Layer', () => {
     await Vue.nextTick()
     expect(wrapper.isVisible()).toBe(false)
     expect(wrapper.find('nav').exists()).toBe(false)
+    expect(hasPanel()).toBe(false)
     tools.away(false)
     tools.close()
     await Vue.nextTick()
@@ -431,6 +437,32 @@ describe('Code', () => {
     expect(wrapper.find('.druxt-example-source').text()).toBe('const b = 1')
   })
 
+  test('keeps the last answer for a file that was chosen twice', async () => {
+    const answers = []
+    global.fetch = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          answers.push((text) =>
+            resolve({
+              ok: true,
+              headers: { get: () => 'text/plain' },
+              text: async () => text,
+            })
+          )
+        })
+    )
+    const { tools, wrapper } = await show('components/A.vue')
+    tools.show('components/B.vue')
+    await settle()
+    tools.show('components/A.vue')
+    await settle()
+    answers[2]('const a = 2')
+    await settle()
+    answers[0]('const a = 1')
+    await settle()
+    expect(wrapper.find('.druxt-example-source').text()).toBe('const a = 2')
+  })
+
   test('copies the path of its file', async () => {
     const writeText = jest.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', {
@@ -458,6 +490,21 @@ describe('Code', () => {
     await button(wrapper, 'Open in the editor').trigger('click')
     await settle()
     expect(wrapper.text()).toContain('The editor did not open')
+  })
+
+  test('says nothing of an editor that was for another part', async () => {
+    const { tools, wrapper } = await show(FILE, { canOpen: true })
+    let answer
+    global.fetch = jest.fn(
+      () => new Promise((resolve) => (answer = () => resolve({ ok: false })))
+    )
+    await button(wrapper, 'Open in the editor').trigger('click')
+    const late = answer
+    tools.show('components/B.vue')
+    await settle()
+    late()
+    await settle()
+    expect(wrapper.text()).not.toContain('did not open')
   })
 
   test('takes the keyboard, and gives it back where it can', async () => {
@@ -794,6 +841,45 @@ describe('Guide', () => {
     expect(card.className).toContain('druxt-example-lit')
     jest.advanceTimersByTime(3000)
     expect(card.className).toBe('card')
+  })
+
+  test('lights up a part again, for as long, and lets go of it', async () => {
+    jest.useFakeTimers('modern')
+    window.innerWidth = 1280
+    const wrapper = draw(Guide, createTools({ steps: STEPS }))
+    const first = place()
+    const second = place({ left: 900, top: 100, width: 200, height: 50 })
+    first.className = 'card'
+    await button(wrapper, 'Show me').trigger('click')
+    expect(wrapper.classes('is-left')).toBe(false)
+    first.className = `${first.className} gone`.replace(/^card /, '')
+    second.className = 'card'
+    jest.advanceTimersByTime(2000)
+    await button(wrapper, 'Show me').trigger('click')
+    // The one before is let go at once, and the panel is out of the way.
+    expect(first.className).toBe('gone')
+    expect(second.className).toContain('druxt-example-lit')
+    expect(wrapper.classes('is-left')).toBe(true)
+    jest.advanceTimersByTime(2000)
+    expect(second.className).toContain('druxt-example-lit')
+    wrapper.destroy()
+    expect(second.className).toBe('card')
+  })
+
+  test('says nothing of an editor that was for another step', async () => {
+    let answer
+    global.fetch = jest.fn(
+      () => new Promise((resolve) => (answer = () => resolve({ ok: false })))
+    )
+    const tools = createTools({ steps: STEPS, canOpen: true })
+    const wrapper = draw(Guide, tools)
+    await button(wrapper, 'Open in the editor').trigger('click')
+    const titles = wrapper.findAll('.druxt-example-steps__title')
+    await titles.at(1).trigger('click')
+    await titles.at(0).trigger('click')
+    answer()
+    await settle()
+    expect(wrapper.text()).not.toContain('did not open')
   })
 
   test('takes the keyboard from the bar, and gives it back', async () => {

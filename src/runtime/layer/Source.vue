@@ -24,7 +24,11 @@ export default {
       line ? source.split('\n').findIndex((one) => one.includes(line)) : -1,
   },
 
-  watch: { marked: 'go' },
+  watch: {
+    marked() {
+      this.$nextTick(this.go)
+    },
+  },
 
   mounted() {
     this.go()
