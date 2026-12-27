@@ -1,9 +1,9 @@
 import { pathUnder, withoutEndSlash } from './slashes.js'
-import { isSecret, withoutSecrets } from './tools.js'
+import { insideValue, isSecret, withoutSecrets } from './tools.js'
 
 // A credential in the middle of a text, such as a link in Drupal's answer
 // that repeats the query it was asked with.
-const IN_TEXT = /([?&](?:amp;)?)([^=?&#"'\s<>]+=)[^&#"'\s<]*/gi
+const IN_TEXT = /([?&](?:amp;)?)([^=?&#"'\s<>]+=)([^&#"'\s<]*)/gi
 // A field of its own, in either way to write a name of more than one word.
 const NAMED =
   /(?:^|[_-])(?:token|secret|password|pass|jwt|(?:api|access|private)[_-]?key)$/i
@@ -47,12 +47,13 @@ export const addressOf = (
     return null
   }
   if (![drupal.origin, site.origin].includes(url.origin)) return null
-  const pathname = url.pathname.replace(/^\/{2,}/, '/')
+  const { pathname } = url
   const isAtDrupal = url.origin === drupal.origin
   // A whole address has Drupal's own directory in it. A path is within it.
   const isWhole = /^(?:[a-z][a-z\d+.-]*:|[\\/]{2})/i.test(path)
   const inside = isAtDrupal && isWhole && pathUnder(pathname, drupal.pathname)
-  const short = inside || pathname
+  // What is left can start with two slashes of its own, and name a host.
+  const short = (inside || pathname).replace(/^\/{2,}/, '/')
   const asked = withoutSecrets(short + url.search)
   const { search } = new URL(asked, site)
   const under = withoutEndSlash(drupal.pathname)
@@ -65,8 +66,10 @@ export const addressOf = (
 /** A JSON value with no credential in it, whatever its shape. */
 export const scrub = (value) => {
   if (typeof value === 'string') {
-    return value.replace(IN_TEXT, (all, mark, name) =>
-      isSecret(name) ? `${mark}${name}…` : all
+    return value.replace(
+      IN_TEXT,
+      (all, mark, name, given) =>
+        mark + name + (isSecret(name) ? '…' : insideValue(given, scrub))
     )
   }
   if (Array.isArray(value)) return value.map(scrub)

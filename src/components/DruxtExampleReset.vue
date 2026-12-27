@@ -56,12 +56,16 @@ export default {
 
     /** Only what was asked, once, and by a visitor who still may. */
     async confirm() {
-      const { available, busy, message, open } = this
-      if (!open || !available || busy || message) return
+      const { busy, message, open, tools } = this
+      // Asked again: the computed answer is as old as the last page change.
+      const may = !!tools.canReset && tools.canReset()
+      if (!open || !may || busy || message) return
       this.busy = true
       try {
         const result = await this.$druxtExample.reset()
-        this.message = typeof result === 'string' ? result : this.t('resetDone')
+        // Always some text, which is also what says the reset is done.
+        this.message =
+          (typeof result === 'string' && result) || this.t('resetDone')
       } catch (e) {
         this.message = this.t('resetFailed', { message: e.message })
       }

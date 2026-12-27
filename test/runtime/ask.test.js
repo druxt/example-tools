@@ -67,6 +67,16 @@ describe('addressOf', () => {
     expect(
       of('https://shop.example.com//elsewhere.example.com/x')
     ).toMatchObject({ request: '/elsewhere.example.com/x' })
+    // The same after Drupal's directory is taken off.
+    expect(
+      of(
+        'https://api.example.com/drupal//elsewhere.example.com/x',
+        'https://api.example.com/drupal/'
+      )
+    ).toMatchObject({
+      request: '/elsewhere.example.com/x',
+      href: 'https://api.example.com/drupal/elsewhere.example.com/x',
+    })
   })
 
   test('has no credential in any of its parts', () => {
@@ -90,6 +100,8 @@ test('scrub takes the credentials out of an answer, and leaves the rest', () => 
     api_key: 'abc',
     accessToken: { value: 'abc' },
     encoded: `/jsonapi?${encoded}=abc&filter[token]=kept`,
+    inside: '/continue?url=/jsonapi?access_token=abc&a=what?',
+    insideEncoded: `/continue?url=${encodeURIComponent('/a?jwt=abc')}`,
     secret: null,
     has_password: true,
     tokens: 2,
@@ -109,6 +121,8 @@ test('scrub takes the credentials out of an answer, and leaves the rest', () => 
     api_key: '…',
     accessToken: '…',
     encoded: `/jsonapi?${encoded}=…&filter[token]=kept`,
+    inside: '/continue?url=/jsonapi?access_token=…&a=what?',
+    insideEncoded: `/continue?url=${encodeURIComponent('/a?jwt=…')}`,
     secret: null,
     has_password: true,
     tokens: 2,

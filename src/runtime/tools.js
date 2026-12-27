@@ -249,11 +249,15 @@ export const createTools = (options = {}, vue = Vue) => {
     tools.session = String(code || '')
   }
 
-  current = tools
+  // A server draws pages for many visitors at once, and this is one for all.
+  current = typeof window === 'undefined' ? null : tools
   return tools
 }
 
-/** The tools object the plugin created. */
+/**
+ * The tools object the plugin created, in the browser. A server has one for
+ * each page it draws: there, use `$druxtExample` from the page's own context.
+ */
 export const useDruxtExample = () => current
 
 // A query value with one of these in its name is a credential. JSON:API's own
@@ -276,14 +280,47 @@ export const isSecret = (pair) => {
 }
 
 /**
- * An address without the credentials in its query.
+ * A query's value, cleaned of what an address inside it has. It keeps the way
+ * it was written, and is untouched where there was nothing to clean.
+ *
+ * @param {string} value - The value, encoded or not.
+ * @param {Function} clean - What cleans the address.
+ * @returns {string} The value.
+ */
+export const insideValue = (value, clean) => {
+  const inner = decoded(value)
+  if (!/[?&]/.test(inner)) return value
+  const cleaned = clean(inner)
+  if (cleaned === inner) return value
+  return inner === value ? cleaned : encodeURIComponent(cleaned)
+}
+
+// Only an address with a credential in it is written again.
+const withoutInner = (pair) => {
+  const at = pair.indexOf('=') + 1
+  const clean = (inner) => {
+    const [, query = ''] = inner.split(/\?(.*)/s)
+    const pairs = query.split('&')
+    return pairs.some((one) => isSecret(one) || withoutInner(one) !== one)
+      ? withoutSecrets(inner)
+      : inner
+  }
+  return at ? pair.slice(0, at) + insideValue(pair.slice(at), clean) : pair
+}
+
+/**
+ * An address without the credentials in its query, or in the query of an
+ * address that is a value in it.
  *
  * @param {string} url - The address.
  * @returns {string} The same address, with the rest of its query as it was.
  */
 export const withoutSecrets = (url) => {
   const [, path, query, hash] = String(url).match(/^([^?#]*)\??([^#]*)(#.*)?$/s)
-  const kept = query.split('&').filter((pair) => pair && !isSecret(pair))
+  const kept = query
+    .split('&')
+    .filter((pair) => pair && !isSecret(pair))
+    .map(withoutInner)
   return `${path}${kept.length ? `?${kept.join('&')}` : ''}${hash || ''}`
 }
 
@@ -299,10 +336,21 @@ const originOf = (url) => {
   }
 }
 
-/** Whether a request goes to the client's Drupal, and not another address. */
+/** The path of an address, without its host or its query. */
+const pathOf = (url) =>
+  String(url || '')
+    .replace(HOST, '')
+    .split(/[?#]/)[0]
+
+/**
+ * Whether a request goes to the client's Drupal, and not another address, or
+ * another application beside it.
+ */
 const isForDrupal = ({ baseURL, url }) =>
   !HOST.test(url || '') ||
-  (!!originOf(url) && originOf(url) === originOf(baseURL))
+  (!!originOf(url) &&
+    originOf(url) === originOf(baseURL) &&
+    pathUnder(pathOf(url), pathOf(baseURL)) !== null)
 
 /**
  * The path a request was made to, with its query and without its token.

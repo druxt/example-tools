@@ -148,12 +148,11 @@ describe('DruxtExampleReset', () => {
     await send('confirm')
     expect(reset).not.toHaveBeenCalled()
     await send('start')
+    // With no move of the page, so what it drew with is out of date.
     may = false
-    wrapper.vm.$druxtExample.moved()
     await send('confirm')
     expect(reset).not.toHaveBeenCalled()
     may = true
-    wrapper.vm.$druxtExample.moved()
     await send('confirm')
     await send('confirm')
     expect(reset).toHaveBeenCalledTimes(1)
@@ -162,5 +161,17 @@ describe('DruxtExampleReset', () => {
     await send('confirm')
     expect(reset).toHaveBeenCalledTimes(1)
     expect(wrapper.vm.busy).toBe(false)
+  })
+
+  test('is done with no text of its own from the site', async () => {
+    const reset = jest.fn(async () => '')
+    const wrapper = mountReset(createTools({ reset: { default: reset } }))
+    await wrapper.vm.$options.fetch.call(wrapper.vm)
+    for (const action of ['start', 'confirm', 'confirm']) {
+      wrapper.vm.model = action
+      await settle(wrapper)
+    }
+    expect(reset).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.message).toBe(wrapper.vm.t('resetDone'))
   })
 })

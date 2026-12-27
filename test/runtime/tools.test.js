@@ -279,6 +279,17 @@ describe('cleanUrl', () => {
     const own = 'filter[session.id]=4&include=field_token&sort=secret'
     expect(clean(own)).toBe(`/jsonapi?${own}`)
     expect(clean('%E0%A4%A=1')).toBe('/jsonapi?%E0%A4%A=1')
+    // An address as a value, which has a query of its own.
+    const inner = encodeURIComponent('/a?jwt=abc&b=1')
+    expect(withoutSecrets(`/x?path=${inner}`)).toBe(
+      `/x?path=${encodeURIComponent('/a?b=1')}`
+    )
+    expect(withoutSecrets('/x?path=/a?jwt=abc&c')).toBe('/x?path=/a&c')
+    const deep = encodeURIComponent(`/b?to=${inner}`)
+    expect(withoutSecrets(`/x?path=${deep}`)).not.toContain('abc')
+    for (const kept of ['/x?q=what?', '/x?path=%2Fa%3F%26b%3D1', '/x?q=%zz?']) {
+      expect(withoutSecrets(kept)).toBe(kept)
+    }
     expect(withoutSecrets('https://example.com/a?token=x#b')).toBe(
       'https://example.com/a#b'
     )
@@ -419,11 +430,19 @@ describe('attachRequestLog', () => {
       { status: 200 }
     )
     await axios.run({ baseURL, url: 'https://[' }, { status: 200 })
+    // Beside the directory Drupal is in, and in it.
+    const inCms = { baseURL: `${baseURL}/cms` }
+    for (const path of ['/jsonapi/d', '/cms-2/e', '/cms/jsonapi/f']) {
+      await axios.run({ ...inCms, url: baseURL + path }, { status: 200 })
+    }
     expect(tools.requests.map((r) => [r.url, !!r.elsewhere])).toEqual([
       ['/jsonapi/a?sort=title', false],
       ['/jsonapi/b', false],
       ['/jsonapi/c', true],
       ['', true],
+      ['/jsonapi/d', true],
+      ['/cms-2/e', true],
+      ['/jsonapi/f', false],
     ])
   })
 })
