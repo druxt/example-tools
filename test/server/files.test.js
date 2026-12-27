@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'fs'
 import { tmpdir } from 'os'
@@ -66,6 +67,31 @@ describe('isShown', () => {
 
   test.each(OTHERS)('keeps %s to itself', (file) => {
     expect(isShown(root, file)).toBe(false)
+  })
+
+  test('follows a link only to more of its own code', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'example-outside-'))
+    const from = mkdtempSync(join(tmpdir(), 'example-links-'))
+    const link = (to, name) => symlinkSync(to, join(from, name))
+    try {
+      writeFileSync(join(outside, 'secrets.json'), '{}')
+      writeFileSync(join(from, 'own.js'), '')
+      writeFileSync(join(from, '.env'), '')
+      link('own.js', 'again.js')
+      link(join(outside, 'secrets.json'), 'theirs.json')
+      link(outside, 'folder')
+      link('.env', 'env.json')
+      expect(isShown(from, 'again.js')).toBe(true)
+      for (const file of ['theirs.json', 'folder/secrets.json', 'env.json']) {
+        expect(isShown(from, file)).toBe(false)
+      }
+      // The example can itself be behind a link.
+      link(from, 'site')
+      expect(isShown(join(from, 'site'), 'own.js')).toBe(true)
+    } finally {
+      rmSync(from, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
+    }
   })
 })
 
