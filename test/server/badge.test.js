@@ -50,6 +50,22 @@ describe("Nuxt's badge", () => {
     expect(install({ webcontainer: false }).hooks).toEqual({})
   })
 
+  test('has Nuxt on http behind the loading page, and says so', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const https = { key: 'a', cert: 'b' }
+    const server = (options) => {
+      const nuxt = { hook: () => {}, options: { server: { https } } }
+      badge(nuxt, { webcontainer: false, ...options })
+      return nuxt.options.server
+    }
+    expect(server({ mark: 'one' }).https).toBe(false)
+    expect(warn).toHaveBeenCalledTimes(1)
+    // With no page in front, Nuxt keeps what it was given.
+    expect(server({ mark: '' }).https).toBe(https)
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
   test('is left to Nuxt where Nuxt shows it', () => {
     const { hooks } = install({ url: URL, webcontainer: false })
     expect(hooks['build:done']).toBeUndefined()

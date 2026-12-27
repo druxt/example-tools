@@ -110,6 +110,9 @@ const DruxtExampleModule = function (moduleOptions = {}) {
     },
   })
 
+  // The start-up scripts need this with the tools turned off, too.
+  if (site.dev) badge(nuxt)
+
   if (!enabled) return
 
   if (options.css) {
@@ -181,7 +184,6 @@ const DruxtExampleModule = function (moduleOptions = {}) {
   // editor. A built site has no editor to open.
   if (site.dev) {
     this.addServerMiddleware({ path: `/${OPEN}`, handler: opener(site.srcDir) })
-    badge(nuxt)
   }
 }
 
