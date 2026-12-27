@@ -1,4 +1,5 @@
 import Vue from 'vue'
+import { createInspector } from <%= JSON.stringify(`${options.runtime}/inspector.js`) %>
 import { attachRequestLog, createTools } from <%= JSON.stringify(`${options.runtime}/tools.js`) %>
 import control from <%= JSON.stringify(options.control) %>
 import language from <%= JSON.stringify(options.language) %>
@@ -35,5 +36,21 @@ export default (context, inject) => {
 
   if (context.app.router) context.app.router.afterEach(() => tools.moved())
 
-  window.onNuxtReady(() => tools.restore())
+  // Before any component mounts, as it watches them come and go.
+  const inspector = createInspector(Vue)
+  window.onNuxtReady(async () => {
+    tools.restore()
+    const { default: Layer } = await import(<%= JSON.stringify(`${options.runtime}/layer/Layer.vue`) %>)
+    const place = document.body.appendChild(document.createElement('div'))
+    // An app of its own, with what the site's plugins gave the site, as the
+    // example's control and panes are the site's components.
+    const { app } = context
+    const injected = Object.entries(app).filter(([key]) => key[0] === '$')
+    new Vue({
+      ...Object.fromEntries(injected),
+      router: app.router,
+      store: app.store,
+      render: (h) => h(Layer, { props: { inspector } }),
+    }).$mount(place)
+  })
 }

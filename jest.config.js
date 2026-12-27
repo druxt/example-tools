@@ -1,6 +1,6 @@
 module.exports = {
   collectCoverage: true,
-  collectCoverageFrom: ['src/**/*.{js,mjs,vue}'],
+  collectCoverageFrom: ['src/**/*.{js,mjs,vue}', 'loader.js'],
   coverageDirectory: './coverage/',
   // A floor, not a target: what the tests reach today, rounded down. Raise it
   // as coverage improves, and never lower it to make a change pass.

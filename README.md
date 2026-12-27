@@ -13,9 +13,8 @@ top names the example, and opens a guide of small changes to try. It also turns
 on notes about the page, and a view of the components that drew it.
 
 It is not on npm yet, and it is not finished. The Nuxt module is here, and sets
-an example's colours and words. The bar and the notes are here too, and so are
-the scripts that start an example. The guide and the view of the components
-follow, so the bar's buttons for those two do nothing yet.
+an example's colours and words. The bar, the notes, the guide and the view of the
+components are here too, and so are the scripts that start an example.
 
 ## What it works with
 
@@ -45,6 +44,29 @@ and `notice`, and the example's own `control`. A note goes in a page:
   body="One request fetched every recipe. The filters work on that collection."
 />
 ```
+
+## The guide and the components
+
+`steps` names a JSON file with the guide's small changes. Each has a `title` and a
+`body`, and can name a `file` with the line to `find` and the `change` to make:
+
+```json
+[
+  {
+    "title": "Change every card at once",
+    "body": "One Vue file draws every card. Swap the line marked - for the line marked +.",
+    "file": "components/Card.vue",
+    "find": "<h3>",
+    "change": "<h2>"
+  }
+]
+```
+
+The Components button outlines each part of the page. A click on one shows the
+code of the file that drew it and what Drupal answers for it.
+
+The site serves that code at `/_example/source/`, without any dotfile and without
+`node_modules`. `code: false` serves none of it.
 
 ## Colours
 

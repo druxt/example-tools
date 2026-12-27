@@ -27,6 +27,7 @@ localgov
 LOCKFILES
 markdownlint
 mise
+nosniff
 nuxt
 Nuxt
 nvm

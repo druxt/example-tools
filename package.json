@@ -32,6 +32,7 @@
   "files": [
     "dist",
     "templates",
+    "loader.js",
     "CHANGELOG.md"
   ],
   "scripts": {
