@@ -18,7 +18,9 @@ module.exports = {
   },
   coveragePathIgnorePatterns: ['/dist/', '/node_modules/'],
   moduleFileExtensions: ['js', 'mjs', 'json', 'vue'],
+  modulePathIgnorePatterns: ['/example/'],
   testEnvironment: 'jsdom',
+  testPathIgnorePatterns: ['/example/', '/test/e2e/'],
   transform: {
     '^.+\\.(js)$': 'esbuild-jest',
     // Named, or esbuild-jest reads the file as text.

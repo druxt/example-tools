@@ -1,0 +1,10 @@
+[
+  {
+    "title": "Change this page",
+    "body": "One Vue file draws it. Swap the line marked - for the line marked +, and save.",
+    "file": "pages/index.vue",
+    "find": "<h1>@druxt/example-tools example</h1>",
+    "change": "<h1>My own example</h1>",
+    "spotlight": "h1"
+  }
+]

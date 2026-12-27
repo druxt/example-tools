@@ -1,0 +1,21 @@
+{
+  "name": "druxt-example-tools-example",
+  "version": "0.0.0",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "start": "nuxt start"
+  },
+  "dependencies": {
+    "@druxt/example-tools": "file:../..",
+    "consola": "2.15.3",
+    "druxt": "0.25.0-dev.20261011015353",
+    "nuxt": "2.15.8"
+  },
+  "private": true,
+  "packageManager": "npm@8.19.4",
+  "devDependencies": {
+    "@babel/plugin-proposal-private-property-in-object": "7.21.11"
+  }
+}

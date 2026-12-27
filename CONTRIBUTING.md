@@ -37,6 +37,14 @@ npm run lint:prose:install   # once
 npm run lint:prose
 ```
 
+The browser tests need the example set up. [example/README.md](example/README.md)
+has how to run it. Its backend needs PHP 8.3 or later, and Composer.
+
+```bash
+npm run example:setup   # once
+npm run test:e2e
+```
+
 ## Commits and pull requests
 
 [Conventional Commits](https://www.conventionalcommits.org), and the same for
