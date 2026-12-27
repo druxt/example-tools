@@ -2,9 +2,16 @@ import { TextEncoder } from 'util'
 import 'regenerator-runtime/runtime'
 import { mount } from '@vue/test-utils'
 import Vue from 'vue'
+import { PICKING } from '../../../src/runtime/keys'
+import Code from '../../../src/runtime/layer/Code.vue'
+import Guide from '../../../src/runtime/layer/Guide.vue'
+import Layer from '../../../src/runtime/layer/Layer.vue'
+import Overlay from '../../../src/runtime/layer/Overlay.vue'
 import Raw from '../../../src/runtime/layer/Raw.vue'
+import Source from '../../../src/runtime/layer/Source.vue'
 import { createTools } from '../../../src/runtime/tools'
 
+const FILE = 'components/druxt/menu/Default.vue'
 const settle = async () => {
   for (let turn = 0; turn < 3; turn++) {
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -40,20 +47,455 @@ const button = (wrapper, text) =>
       (one) => (one.attributes('aria-label') || one.text()) === text
     )
 
+const seen = (el) => {
+  el.getClientRects = () => [{}]
+  el.scrollIntoView = jest.fn()
+  return el
+}
+/** A button of the bar's, for the keyboard to come back to. */
+const inBar = (name) => {
+  const el = document.body.appendChild(document.createElement('button'))
+  el.className = `druxt-example-bar__${name}`
+  return seen(el)
+}
+
+/** What the site's own server answers, for a file and for the editor. */
+const serve = ({ opens = true, text = '<template />' } = {}) => {
+  global.fetch = jest.fn(async (url) => ({
+    ok: /open/.test(url) ? opens : text !== null,
+    headers: { get: () => 'text/plain' },
+    text: async () => text,
+  }))
+}
+
+const box = { left: 10, top: 100, width: 200, height: 50 }
+const place = (at = box) => {
+  const el = document.body.appendChild(document.createElement('section'))
+  el.getBoundingClientRect = () => ({
+    ...at,
+    right: at.left + at.width,
+    bottom: at.top + at.height,
+  })
+  return seen(el)
+}
+
+const partAt = (el, more = {}) => ({
+  depth: 1,
+  el,
+  kind: 'menu',
+  name: 'DruxtMenu',
+  drupal: 'main',
+  file: FILE,
+  quiet: false,
+  ...more,
+})
+
+const inspect = (parts) => {
+  const inspector = {
+    parts: () => parts,
+    stopped: jest.fn(),
+    onChange: (fn) => {
+      inspector.change = fn
+      return inspector.stopped
+    },
+  }
+  return inspector
+}
+
 beforeAll(() => (global.TextEncoder = TextEncoder))
 afterAll(() => delete global.TextEncoder)
 beforeEach(() => {
+  window.innerWidth = 1280
   get = jest.fn(async () => ({
     data: { data: { id: 'abc' } },
     status: 200,
     statusText: 'OK',
   }))
   window.localStorage.clear()
+  serve()
 })
 afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.destroy())
   document.body.innerHTML = ''
   jest.useRealTimers()
+  delete global.fetch
+})
+
+describe('Layer', () => {
+  test('has what is switched on, and the guide out of the way of the code', async () => {
+    const tools = createTools({ steps: [{ title: 'One', body: 'Try it.' }] })
+    const inner = place()
+    const outer = place({ left: 0, top: 90, width: 400, height: 300 })
+    outer.appendChild(inner)
+    const parts = [
+      partAt(outer, { depth: 0, name: 'DruxtBlockRegion' }),
+      partAt(inner),
+    ]
+    const wrapper = draw(Layer, tools, {
+      propsData: { inspector: inspect(parts) },
+    })
+    const all = () =>
+      ['nav', '.druxt-example-panel--code', '.druxt-example-panel--guide'].map(
+        (selector) => {
+          const found = wrapper.find(selector)
+          return found.exists() && found.isVisible()
+        }
+      )
+    expect(all()).toEqual([false, false, false])
+    tools.toggleOverlay()
+    tools.toggleGuide()
+    await settle()
+    expect(all()).toEqual([true, false, true])
+    // It was asked for, so it has the keyboard.
+    expect(document.activeElement.getAttribute('aria-label')).toBe('Close')
+    await button(wrapper, 'Show the code of DruxtMenu').trigger('click')
+    await settle()
+    expect(tools.selected.name).toBe('DruxtMenu')
+    expect(tools.selected.around.name).toBe('DruxtBlockRegion')
+    expect(all()).toEqual([true, true, false])
+    await button(wrapper, 'Inside DruxtBlockRegion').trigger('click')
+    expect(tools.selected).toMatchObject({
+      name: 'DruxtBlockRegion',
+      around: null,
+    })
+    tools.away()
+    await Vue.nextTick()
+    expect(wrapper.isVisible()).toBe(false)
+    expect(wrapper.find('nav').exists()).toBe(false)
+    tools.away(false)
+    tools.close()
+    await Vue.nextTick()
+    expect(all()).toEqual([true, false, true])
+    tools.toggleGuide()
+    await Vue.nextTick()
+    expect(all()).toEqual([true, false, false])
+  })
+
+  test('has a guide that was left open, without the keyboard in it', async () => {
+    const tools = createTools({ steps: [{ title: 'One' }] })
+    tools.guide = true
+    const wrapper = draw(Layer, tools, {
+      propsData: { inspector: inspect([]) },
+    })
+    await settle()
+    expect(wrapper.findComponent(Guide).isVisible()).toBe(true)
+    expect(document.activeElement).toBe(document.body)
+    const none = draw(Layer, createTools({}), {
+      propsData: { inspector: inspect([]) },
+    })
+    expect(none.findComponent(Guide).exists()).toBe(false)
+  })
+})
+
+describe('a bar that scrolls away', () => {
+  const HEIGHT = '--druxt-example-bar-height'
+  const drawn = (options) =>
+    draw(Layer, createTools(options), {
+      propsData: { inspector: inspect([]) },
+    })
+
+  test('leaves the panels the room it has now', () => {
+    const at = { ...box, top: 0, height: 52 }
+    const bar = place(at)
+    bar.className = 'druxt-example-bar'
+    const wrapper = drawn({ sticky: false })
+    const room = () => wrapper.element.style.getPropertyValue(HEIGHT)
+    expect(room()).toBe('52px')
+    bar.getBoundingClientRect = () => ({ bottom: -300 })
+    window.dispatchEvent(new Event('scroll'))
+    expect(room()).toBe('0px')
+    wrapper.destroy()
+    bar.remove()
+    expect(
+      drawn({ sticky: false }).element.style.getPropertyValue(HEIGHT)
+    ).toBe('0px')
+    expect(drawn({}).element.style.getPropertyValue(HEIGHT)).toBe('')
+  })
+})
+
+describe('Overlay', () => {
+  const boxes = (wrapper) => wrapper.findAll('.druxt-example-part__box').length
+  const names = (wrapper) =>
+    wrapper.findAll('.druxt-example-part__name').wrappers.map((n) => n.text())
+  const two = () => {
+    const el = place()
+    const card = place({ left: 10, top: 300, width: 99, height: 50 })
+    const more = { kind: 'component', name: 'uk/Card', drupal: '', quiet: true }
+    return { card, el, inspector: inspect([partAt(el), partAt(card, more)]) }
+  }
+
+  test('names the part under the pointer alone, once it stays there', async () => {
+    jest.useFakeTimers('modern')
+    const { card, el, inspector } = two()
+    const own = document.body.appendChild(document.createElement('div'))
+    own.setAttribute('data-druxt-example', 'bar')
+    const wrapper = draw(Overlay, createTools({}), { propsData: { inspector } })
+    await Vue.nextTick()
+    expect(boxes(wrapper)).toBe(2)
+    expect(names(wrapper)).toEqual([])
+    const over = async (target, wait = 200) => {
+      target.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      jest.advanceTimersByTime(wait)
+      await Vue.nextTick()
+    }
+    await over(el, 50)
+    expect(names(wrapper)).toEqual([])
+    await over(el)
+    expect(names(wrapper)).toEqual(['DruxtMenu'])
+    // On its way to the label the pointer is over the tools themselves.
+    await over(own)
+    expect(names(wrapper)).toEqual(['DruxtMenu'])
+    await over(card)
+    expect(names(wrapper)).toEqual(['uk/Card'])
+    // The part has gone from the page.
+    card.remove()
+    window.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('resize'))
+    jest.advanceTimersByTime(50)
+    await Vue.nextTick()
+    expect(names(wrapper)).toEqual([])
+    document.dispatchEvent(new MouseEvent('mouseover'))
+  })
+
+  test('names the part the keyboard is on, and the chosen one', async () => {
+    const { el, inspector } = two()
+    const bar = place({ left: 0, top: 0, width: 1280, height: 52 })
+    bar.className = 'druxt-example-bar'
+    const wrapper = draw(Overlay, createTools({}), { propsData: { inspector } })
+    await Vue.nextTick()
+    const box = wrapper.find('.druxt-example-part__box')
+    await box.trigger('focusin')
+    expect(names(wrapper)).toEqual(['DruxtMenu'])
+    await box.trigger('focusout')
+    expect(names(wrapper)).toEqual([])
+    await box.trigger('click')
+    expect(wrapper.emitted('show')[0][0].name).toBe('DruxtMenu')
+    await wrapper.setProps({ chosen: partAt(el) })
+    expect(names(wrapper)).toEqual(['DruxtMenu'])
+    expect(wrapper.find('.is-chosen').exists()).toBe(true)
+    await wrapper.find('.druxt-example-part__name').trigger('click')
+    expect(wrapper.emitted('show')).toHaveLength(2)
+  })
+
+  test('chooses what is clicked on the page, and leaves other clicks alone', async () => {
+    const { el, inspector } = two()
+    const link = el.appendChild(document.createElement('a'))
+    const followed = jest.fn((event) => event.preventDefault())
+    link.addEventListener('click', followed)
+    const wrapper = draw(Overlay, createTools({}), { propsData: { inspector } })
+    const click = (target, more) =>
+      target.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          detail: 1,
+          ...more,
+        })
+      )
+    // By keyboard, to a new tab, on the tools, and on no part.
+    click(link, { detail: 0 })
+    click(link, { ctrlKey: true })
+    expect(followed).toHaveBeenCalledTimes(2)
+    click(document.body)
+    expect(wrapper.emitted('show')).toBeUndefined()
+    expect(click(link)).toBe(false)
+    expect(followed).toHaveBeenCalledTimes(2)
+    expect(wrapper.emitted('show')[0][0].name).toBe('DruxtMenu')
+  })
+
+  test('is off with Escape, when nothing else is open', async () => {
+    const tools = createTools({})
+    tools.toggleOverlay(true)
+    const wrapper = draw(Overlay, tools, {
+      propsData: { inspector: inspect([]), chosen: partAt(place()) },
+    })
+    const press = (key) =>
+      document.dispatchEvent(new KeyboardEvent('keydown', { key }))
+    press('Escape')
+    expect(tools.overlay).toBe(true)
+    await wrapper.setProps({ chosen: null })
+    press('a')
+    expect(tools.overlay).toBe(true)
+    press('Escape')
+    expect(tools.overlay).toBe(false)
+  })
+
+  test('stops watching the page when it is switched off', () => {
+    const inspector = inspect([])
+    const wrapper = draw(Overlay, createTools({}), { propsData: { inspector } })
+    const { classList } = document.documentElement
+    expect(classList.contains(PICKING)).toBe(true)
+    wrapper.destroy()
+    expect(inspector.stopped).toHaveBeenCalledTimes(1)
+    expect(classList.contains(PICKING)).toBe(false)
+  })
+})
+
+describe('Code', () => {
+  const show = async (part, options = {}) => {
+    const tools = createTools({ source: 'https://example.com/r', ...options })
+    tools.show(part)
+    const wrapper = draw(Code, tools)
+    await settle()
+    return { tools, wrapper }
+  }
+  const links = (wrapper) =>
+    wrapper.findAll('a').wrappers.map((a) => [a.text(), a.attributes('href')])
+  const tabs = (wrapper) =>
+    wrapper.findAll('[role="tab"]').wrappers.map((one) => one.text())
+
+  test('has the file, its text, and what the part shows of Drupal', async () => {
+    const { wrapper } = await show(
+      partAt(place(), {
+        docs: 'menu',
+        asks: [['/menu_items/main']],
+        drawn: 'DruxtMenuDefault',
+        options: ['DruxtMenuMain', 'DruxtMenuDefault'],
+      }),
+      { requests: [{ method: 'GET', url: '/jsonapi/menu_items/main' }] }
+    )
+    expect(wrapper.find('h2').text()).toBe('DruxtMenu')
+    expect(wrapper.text()).toContain('Shows the main menu')
+    expect(wrapper.find('.druxt-example-path').text()).toBe(FILE)
+    expect(wrapper.find('.druxt-example-source').text()).toBe('<template />')
+    expect(links(wrapper)).toEqual([
+      ['Open on GitHub', `https://example.com/r/blob/HEAD/${FILE}`],
+      ['DruxtMenu docs', 'https://druxtjs.org/modules/menu'],
+    ])
+    expect(tabs(wrapper)).toEqual(['Code', 'Raw JSON:API', 'Names tried'])
+    expect(get).not.toHaveBeenCalled()
+    const list = wrapper.find('[role="tablist"]')
+    await list.trigger('keydown.right')
+    await settle()
+    expect(document.activeElement.textContent.trim()).toBe('Raw JSON:API')
+    expect(get.mock.calls[0][0]).toBe('/jsonapi/menu_items/main')
+    await list.trigger('keydown.left')
+    await list.trigger('keydown.left')
+    expect(wrapper.find('.is-used').text()).toContain('DruxtMenuDefault')
+    expect(wrapper.find('[aria-selected="true"]').text()).toBe('Names tried')
+    await wrapper.find('[role="tab"]').trigger('click')
+    expect(wrapper.find('.druxt-example-source').exists()).toBe(true)
+  })
+
+  test('says so when Druxt drew the part itself, or the text is not there', async () => {
+    const own = await show(partAt(place(), { file: '', options: ['A'] }))
+    expect(own.wrapper.text()).toContain('Druxt drew this itself')
+    expect(own.wrapper.find('.druxt-example-names').text()).toBe('A')
+    expect(global.fetch).not.toHaveBeenCalled()
+    serve({ text: null })
+    const { wrapper } = await show(FILE)
+    expect(wrapper.find('h2').text()).toBe('Default.vue')
+    expect(wrapper.text()).toContain("does not have the file's code")
+    global.fetch = jest.fn(async () => {
+      throw new Error('offline')
+    })
+    const offline = await show(FILE)
+    expect(offline.wrapper.text()).toContain("does not have the file's code")
+  })
+
+  test('is on the side away from its part, and leaves it to be seen on a phone', async () => {
+    const isLeft = async (at) => {
+      const { wrapper } = await show(partAt(place(at)))
+      return wrapper.classes('is-left')
+    }
+    const small = { top: 100, width: 200, height: 50 }
+    expect(await isLeft({ ...small, left: 900 })).toBe(true)
+    expect(await isLeft({ ...small, left: 10 })).toBe(false)
+    expect(await isLeft({ ...small, left: 0, width: 1280 })).toBe(false)
+    window.innerWidth = 390
+    const el = place()
+    await show(partAt(el))
+    expect(el.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+  })
+
+  test('follows a part chosen while it is open, not one before it', async () => {
+    const answers = {}
+    global.fetch = jest.fn(
+      (url) =>
+        new Promise((resolve) => {
+          answers[url.split('/').pop()] = (text) =>
+            resolve({
+              ok: true,
+              headers: { get: () => 'text/plain' },
+              text: async () => text,
+            })
+        })
+    )
+    const { tools, wrapper } = await show('components/A.vue')
+    tools.show('components/B.vue')
+    await settle()
+    answers['B.vue']('const b = 1')
+    answers['A.vue']('const a = 1')
+    await settle()
+    expect(wrapper.find('h2').text()).toBe('B.vue')
+    expect(wrapper.find('.druxt-example-source').text()).toBe('const b = 1')
+  })
+
+  test('copies the path of its file', async () => {
+    const writeText = jest.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    try {
+      const { wrapper } = await show(FILE, { directory: 'nuxt' })
+      await button(wrapper, 'Copy the path').trigger('click')
+      await settle()
+      expect(writeText).toHaveBeenCalledWith(`nuxt/${FILE}`)
+      const status = wrapper.findAll('[role="status"]').wrappers.pop()
+      expect(status.text()).toBe('Copied')
+    } finally {
+      delete navigator.clipboard
+    }
+  })
+
+  test('opens the file in the editor, where there is one', async () => {
+    const { wrapper } = await show(FILE, { canOpen: true })
+    await button(wrapper, 'Open in the editor').trigger('click')
+    await settle()
+    expect(wrapper.text()).not.toContain('did not open')
+    serve({ opens: false })
+    await button(wrapper, 'Open in the editor').trigger('click')
+    await settle()
+    expect(wrapper.text()).toContain('The editor did not open')
+  })
+
+  test('takes the keyboard, and gives it back where it can', async () => {
+    const opener = document.body.appendChild(document.createElement('button'))
+    opener.focus()
+    const { tools, wrapper } = await show(FILE)
+    expect(document.activeElement).toBe(button(wrapper, 'Close').element)
+    await button(wrapper, 'Close').trigger('click')
+    expect(tools.selected).toBeNull()
+    wrapper.destroy()
+    expect(document.activeElement).toBe(opener)
+    // What opened it has gone, so to the bar.
+    const again = await show(FILE)
+    opener.remove()
+    const switched = inBar('components')
+    await again.wrapper.trigger('keydown.esc')
+    expect(again.tools.selected).toBeNull()
+    again.wrapper.destroy()
+    expect(document.activeElement).toBe(switched)
+    switched.remove()
+    const last = await show(FILE)
+    expect(() => last.wrapper.destroy()).not.toThrow()
+  })
+})
+
+describe('Source', () => {
+  test('numbers its lines, and goes to the one it is asked for', async () => {
+    const propsData = { source: 'a\n\n<h3>\n', file: 'A.vue', label: 'Code' }
+    const wrapper = draw(Source, createTools({}), { propsData })
+    expect(wrapper.findAll('li')).toHaveLength(3)
+    expect(wrapper.find('.is-marked').exists()).toBe(false)
+    await wrapper.setProps({ line: '<h3>' })
+    expect(wrapper.find('.is-marked').text()).toBe('<h3>')
+    expect(wrapper.attributes()).toMatchObject({
+      tabindex: '0',
+      role: 'region',
+    })
+  })
 })
 
 describe('Raw', () => {
@@ -191,5 +633,184 @@ describe('Raw', () => {
     const wrapper = mount(Raw, { propsData: { path: '/jsonapi' } })
     await settle()
     expect(wrapper.text()).toContain('Is it running?')
+  })
+})
+
+describe('Guide', () => {
+  const STEPS = [
+    {
+      title: 'Change a card',
+      body: 'Swap the line.',
+      file: 'components/Card.vue',
+      find: '<h3>',
+      change: '<h2>',
+      to: '/recipes',
+      go: 'Go to the recipes',
+      spotlight: '.card',
+    },
+    {
+      title: 'See what Drupal sends',
+      body: 'As JSON.',
+      find: 'baseUrl',
+      href: '/jsonapi',
+      go: 'Open it',
+    },
+    {
+      title: 'Take a line out',
+      body: 'Remove it.',
+      find: '<hr>',
+      remove: true,
+      copy: 'components/My.vue',
+      pane: { props: ['step'], render: (h) => h('em', 'My own pane') },
+    },
+  ]
+
+  test('has its steps one at a time, and an edit as a diff', async () => {
+    const tools = createTools({ name: 'Umami', steps: STEPS })
+    const wrapper = draw(Guide, tools)
+    expect(wrapper.text()).toContain('Try it')
+    expect(wrapper.text()).toContain('Small changes, in your own copy')
+    const lines = () =>
+      wrapper
+        .findAll('.druxt-example-diff > div')
+        .wrappers.map((one) => one.text().replace(/\s+/g, ' '))
+    expect(lines()).toEqual(['- Take out: <h3>', '+ Put in: <h2>'])
+    expect(wrapper.find('a[href="/recipes"]').text()).toBe('Go to the recipes')
+    const steps = wrapper.findAll('.druxt-example-steps__title')
+    await steps.at(1).trigger('click')
+    expect(steps.at(1).attributes('aria-expanded')).toBe('true')
+    expect(wrapper.find('a[href="/jsonapi"]').text()).toBe('Open it')
+    expect(lines()).toEqual(['Find: baseUrl'])
+    await steps.at(2).trigger('click')
+    expect(lines()).toEqual(['- Take out: <hr>'])
+    expect(wrapper.text()).toContain('components/My.vue')
+    expect(wrapper.text()).toContain('My own pane')
+    // An open step closes.
+    await steps.at(2).trigger('click')
+    expect(steps.at(2).attributes('aria-expanded')).toBe('false')
+  })
+
+  test("has a page for each language, a route, and the example's own lines", async () => {
+    const to = { en: '/en/recipes', es: '/es/recipes' }
+    const tools = createTools({
+      intro: { en: 'One', es: 'Dos' },
+      lang: 'es',
+      notice: 'Resets daily',
+      stackblitz: 'https://example.com/edit',
+      steps: [
+        { title: 'One', to, go: 'Go' },
+        { title: 'Two', to: { path: '/a' }, go: 'Go' },
+      ],
+    })
+    const wrapper = draw(Guide, tools)
+    expect(wrapper.text()).toContain('Dos')
+    expect(wrapper.text()).toContain('Resets daily')
+    expect(wrapper.find('a').attributes('href')).toBe(
+      'https://example.com/edit'
+    )
+    const link = () => wrapper.findComponent(NuxtLink)
+    expect(link().props('to')).toBe('/es/recipes')
+    tools.choose(1)
+    await Vue.nextTick()
+    expect(link().props('to')).toEqual({ path: '/a' })
+    // It stays beside the page, and goes where it would be over it.
+    tools.toggleGuide(true)
+    await link().trigger('click')
+    expect(tools.guide).toBe(true)
+    window.innerWidth = 390
+    await link().trigger('click')
+    expect(tools.guide).toBe(false)
+  })
+
+  test('shows and opens the file of a step', async () => {
+    const tools = createTools({ steps: STEPS, canOpen: true })
+    const wrapper = draw(Guide, tools)
+    expect(wrapper.text()).toContain('Change a file, save it')
+    await button(wrapper, 'Show the code').trigger('click')
+    expect(tools.selected.file).toBe('components/Card.vue')
+    await button(wrapper, 'Open in the editor').trigger('click')
+    await settle()
+    expect(button(wrapper, 'Open in the editor')).toBeDefined()
+    serve({ opens: false })
+    await button(wrapper, 'Open in the editor').trigger('click')
+    await settle()
+    expect(wrapper.text()).toContain('The editor did not open')
+  })
+
+  test('copies the lines and the file, and says whether it did', async () => {
+    const writeText = jest.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    try {
+      const wrapper = draw(Guide, createTools({ steps: STEPS }))
+      const status = () => wrapper.findAll('[role="status"]').wrappers.pop()
+      const icons = '.druxt-example-steps__body .druxt-example-icon-button'
+      const copies = () => wrapper.findAll(icons).wrappers
+      for (const one of copies()) {
+        await one.trigger('click')
+        await settle()
+        expect(status().text()).toBe('Copied')
+      }
+      expect(writeText.mock.calls).toEqual([
+        ['components/Card.vue'],
+        ['<h3>'],
+        ['<h2>'],
+      ])
+      await wrapper
+        .findAll('.druxt-example-steps__title')
+        .at(2)
+        .trigger('click')
+      writeText.mockRejectedValue(new Error('denied'))
+      jest.useFakeTimers('modern')
+      const last = copies().pop()
+      expect(last.attributes('aria-label')).toBe('Copy components/My.vue')
+      await last.trigger('click')
+      for (let turn = 0; turn < 8; turn++) await Promise.resolve()
+      await Vue.nextTick()
+      expect(status().text()).toContain('Select the text')
+      jest.advanceTimersByTime(2000)
+      await Vue.nextTick()
+      expect(status().text()).toBe('')
+    } finally {
+      delete navigator.clipboard
+    }
+  })
+
+  test('lights up the part of the page a step is about', async () => {
+    jest.useFakeTimers('modern')
+    const wrapper = draw(Guide, createTools({ steps: STEPS }))
+    await button(wrapper, 'Show me').trigger('click')
+    expect(wrapper.text()).toContain('It is not on this page.')
+    // The first is one that is not shown, as on a phone.
+    const hidden = document.body.appendChild(document.createElement('i'))
+    hidden.className = 'card'
+    const card = place()
+    card.className = 'card'
+    await button(wrapper, 'Show me').trigger('click')
+    expect(wrapper.text()).not.toContain('It is not on this page.')
+    expect(card.scrollIntoView).toHaveBeenCalled()
+    expect(card.className).toContain('druxt-example-lit')
+    jest.advanceTimersByTime(3000)
+    expect(card.className).toBe('card')
+  })
+
+  test('takes the keyboard from the bar, and gives it back', async () => {
+    const tools = createTools({ steps: STEPS })
+    const wrapper = draw(Guide, tools)
+    tools.toggleGuide(true)
+    await Vue.nextTick()
+    await Vue.nextTick()
+    expect(document.activeElement).toBe(button(wrapper, 'Close').element)
+    const opener = inBar('guide')
+    await wrapper.trigger('keydown.esc')
+    expect(tools.guide).toBe(false)
+    expect(document.activeElement).toBe(opener)
+    // An example's own bar can have no such button.
+    opener.remove()
+    tools.toggleGuide(true)
+    await button(wrapper, 'Close').trigger('click')
+    expect(tools.guide).toBe(false)
   })
 })

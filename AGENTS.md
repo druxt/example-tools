@@ -51,6 +51,7 @@ and OpenCode. Where a tool has no MCP support, use
 | `src/server/`         | What the module uses while Nuxt starts, builds and serves           |
 | `src/start/`          | What an example's `npm run dev` runs. Plain Node, copied to `dist/` |
 | `templates/`          | The Nuxt plugin, which Nuxt fills in                                |
+| `loader.js`           | The webpack loader that gives a component the name of its file      |
 | `test/`               | Unit tests, in the layout of `src/`                                 |
 | `test/pack-check.cjs` | Loads the package from its tarball, in the build jobs               |
 | `.changeset/`         | Changes that no stable release has yet, and the changelog's format  |

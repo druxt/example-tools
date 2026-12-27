@@ -852,6 +852,10 @@
 .druxt-example-part__label--inside {
   border-radius: 0 0 6px 0;
 }
+/* Wider than its part: not a tab on it, and so round all the way. */
+.druxt-example-part__label--loose {
+  border-radius: 6px;
+}
 [data-druxt-example='layer'] .druxt-example-part__name {
   padding: 0 9px;
   border-radius: 0;
