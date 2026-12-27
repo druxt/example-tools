@@ -244,6 +244,9 @@ describe('askedFor', () => {
     expect(
       askedFor(part('DruxtEntity', entity), [{ method: 'POST', url: urls[0] }])
     ).toBe(page)
+    // One to another address is not one to ask Drupal for.
+    const elsewhere = { elsewhere: true, method: 'GET', url: urls[0] }
+    expect(askedFor(part('DruxtEntity', entity), [elsewhere])).toBe(page)
     expect(askedFor(part('DruxtMenu', { name: 'main' }))).toBe('')
   })
 
