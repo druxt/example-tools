@@ -199,6 +199,9 @@ jobs:
       - name: The build left tracked files alone
         run: git diff --exit-code
 
+      # The gate the release workflow runs before it publishes, without npm.
+      - run: npm run release:check -- --offline
+
       # A published install runs the package's own scripts and reads its files
       # list, and a link install does neither. This installs what npm would
       # serve, and runs it.

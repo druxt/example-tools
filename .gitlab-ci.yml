@@ -248,6 +248,10 @@ build:
     - section_start "clean" "Checking the build left tracked files alone"
     - git diff --exit-code
     - section_end "clean"
+    # The gate the release workflow runs before it publishes, without npm.
+    - section_start "release" "Checking the package can be published"
+    - npm run release:check -- --offline
+    - section_end "release"
     # A published install runs the package's own scripts and reads its files
     # list, and a link install does neither. This installs what npm would
     # serve, and runs it.

@@ -54,6 +54,17 @@ MERGE_REQUEST_TITLE="fix: a title to check" MERGE_REQUEST_NUMBER=12 \
 No commit, description or tracked file credits an AI tool as author, co-author
 or generator.
 
+## Changesets
+
+A change to the package needs a changeset. One to the tooling alone doesn't:
+
+```bash
+npm run changeset
+```
+
+Commit the file it writes with your change. The versions are alphas for now, and
+[RELEASING.md](RELEASING.md) has how one gets to npm.
+
 ## Coverage
 
 `jest.config.js` has a coverage floor, from what the tests reach today. Raise it

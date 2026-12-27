@@ -10,5 +10,12 @@
     "MD033": false,
     "MD041": false
   },
-  "ignores": ["node_modules/**", "dist/**", "coverage/**", ".vale/**"]
+  "ignores": [
+    "node_modules/**",
+    "dist/**",
+    "coverage/**",
+    ".vale/**",
+    "CHANGELOG.md",
+    ".changeset/**"
+  ]
 }

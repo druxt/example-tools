@@ -5,6 +5,11 @@ reports/
 .vale/
 package-lock.json
 
+# Written by `changeset version`, in a layout of its own.
+CHANGELOG.md
+.changeset/pre.json
+.changeset/README.md
+
 # Pipeline definitions are owned by yamllint, not prettier. The two disagree on
 # comment spacing, and letting both format these files means every run of one
 # undoes the other.
