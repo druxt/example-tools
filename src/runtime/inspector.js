@@ -113,8 +113,9 @@ export const askedFor = ({ asks = [], kind }, requests = []) => {
   const made = [...requests]
     .reverse()
     .find(
-      ({ method, url }) =>
+      ({ elsewhere, method, url }) =>
         method === 'GET' &&
+        !elsewhere &&
         asks.some((texts) => texts.every((text) => plain(url).includes(text)))
     )
   if (made) return made.url
