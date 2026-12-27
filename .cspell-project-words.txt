@@ -4,6 +4,7 @@ actionlint
 Autobuild
 autolinks
 automerge
+codespace
 coderabbit
 colour
 commitlint
@@ -31,4 +32,5 @@ nvm
 nvmrc
 opencode
 siroc
+webcontainer
 yamllint

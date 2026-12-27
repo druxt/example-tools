@@ -41,22 +41,23 @@ and OpenCode. Where a tool has no MCP support, use
 
 ## Layout
 
-| Path                  | Purpose                                                            |
-| --------------------- | ------------------------------------------------------------------ |
-| `src/index.js`        | The Nuxt module                                                    |
-| `src/server/`         | What the module uses while Nuxt starts, builds and serves          |
-| `test/`               | Unit tests, in the layout of `src/`                                |
-| `test/pack-check.cjs` | Loads the package from its tarball, in the build jobs              |
-| `.changeset/`         | Changes that no stable release has yet, and the changelog's format |
-| `scripts/`            | Repository tooling, which the package doesn't have                 |
-| `.githooks/`          | Committed hooks, enabled by `npm install`                          |
-| `.gitlab/scripts/`    | Checks that both pipelines run                                     |
+| Path                  | Purpose                                                             |
+| --------------------- | ------------------------------------------------------------------- |
+| `src/index.js`        | The Nuxt module                                                     |
+| `src/server/`         | What the module uses while Nuxt starts, builds and serves           |
+| `src/start/`          | What an example's `npm run dev` runs. Plain Node, copied to `dist/` |
+| `test/`               | Unit tests, in the layout of `src/`                                 |
+| `test/pack-check.cjs` | Loads the package from its tarball, in the build jobs               |
+| `.changeset/`         | Changes that no stable release has yet, and the changelog's format  |
+| `scripts/`            | Repository tooling, which the package doesn't have                  |
+| `.githooks/`          | Committed hooks, enabled by `npm install`                           |
+| `.gitlab/scripts/`    | Checks that both pipelines run                                      |
 
 ## Commands
 
 ```bash
 npm install          # dependencies, and enables the git hooks
-npm run build        # siroc, to dist/
+npm run build        # siroc and a copy of src/start, to dist/
 npm test             # jest, coverage floor enforced
 npm run lint         # every linter except prose
 npm run lint:prose   # Vale, after `npm run lint:prose:install`
