@@ -358,7 +358,13 @@ export const layout = (
     else all.push({ box: at, parts: [part] })
   }
   const groups = all
-    .map((group) => ({ ...group, box: inPage(group.box, { width, x }) }))
+    // Its key is its place among them all, so a part keeps the same one, and
+    // the keyboard's focus, as those beside it scroll out of the page.
+    .map((group, key) => ({
+      ...group,
+      box: inPage(group.box, { width, x }),
+      key,
+    }))
     .filter((group) => group.box)
 
   // The innermost part under the pointer.
@@ -367,14 +373,13 @@ export const layout = (
     : []
   const active = under[under.length - 1]
 
-  return groups.map((group, index) => {
+  return groups.map((group) => {
     // The page's entity says more than the router that drew it.
     const loud = group.parts.filter(({ quiet }) => !quiet)
     const main =
       loud.find(({ kind }) => kind !== 'router') || loud[0] || group.parts[0]
     return {
       ...group,
-      key: index,
       main,
       active: group === active,
       chosen:
