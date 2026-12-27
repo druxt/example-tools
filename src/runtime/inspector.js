@@ -94,6 +94,19 @@ export const describe = (vm) => {
   }
 }
 
+// Whether an address has a name or a path in it whole: `main` is not in
+// `main_extra`, which is another menu.
+const has = (url, text) => {
+  const isPart = (letter = '') => /[\w-]/.test(letter)
+  let at = url.indexOf(text)
+  while (at >= 0) {
+    const before = text[0] === '/' ? '' : url[at - 1]
+    if (!isPart(before) && !isPart(url[at + text.length])) return true
+    at = url.indexOf(text, at + 1)
+  }
+  return false
+}
+
 /**
  * The request that has a part's data: the one the page made, which has what it
  * was made with, or for an entity the address it always has.
@@ -116,7 +129,7 @@ export const askedFor = ({ asks = [], kind }, requests = []) => {
       ({ elsewhere, method, url }) =>
         method === 'GET' &&
         !elsewhere &&
-        asks.some((texts) => texts.every((text) => plain(url).includes(text)))
+        asks.some((texts) => texts.every((text) => has(plain(url), text)))
     )
   if (made) return made.url
   return kind === 'entity' && asks.length ? `/jsonapi${asks[0][0]}` : ''
@@ -255,23 +268,24 @@ const near = (a, b) =>
  * It joins the line around its part, as a tab does. One wider than the part
  * would stick out past that line, so it stands on its own beside it.
  */
-const labelOf = (box, names, { bar, width, y }) => {
+const labelOf = (box, names, { bar, width, x, y }) => {
   const wide = names.reduce((sum, name) => {
     return sum + String(name || '').length * LETTER + BESIDE
   }, 0)
   const loose = wide > box.width
   const gap = loose ? GAP : 0
   const first = y + bar
-  const end = box.left + box.width
+  // In the window, and then on the page, which can be scrolled across.
+  const end = box.left - x + box.width
   // From the part's left side, or to its right side where the page ends too
   // soon, or else as far right as the page has room for it.
-  const left = Math.max(0, box.left)
-  let side = { left }
+  const left = Math.max(0, box.left - x)
+  let side = { left: left + x }
   if (left + wide > width) {
     side =
       end >= wide
-        ? { right: Math.max(0, width - end) }
-        : { left: Math.max(0, width - wide) }
+        ? { right: Math.max(0, width - end) - x }
+        : { left: Math.max(0, width - wide) + x }
   }
   const above = box.top - LABEL - gap
   if (above >= first) return { ...side, loose, place: 'above', top: above }
@@ -357,7 +371,7 @@ export const layout = (
       label: labelOf(
         group.box,
         group.parts.map(({ name }) => name),
-        { bar, width, y }
+        { bar, width, x, y }
       ),
     }
   })

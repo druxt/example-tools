@@ -228,11 +228,11 @@ describe('createInspector', () => {
   })
 })
 
-describe('askedFor', () => {
-  const log = (...urls) => urls.map((url) => ({ method: 'GET', url }))
-  const asked = (name, data, urls = []) =>
-    askedFor(part(name, data), log(...urls))
+const log = (...urls) => urls.map((url) => ({ method: 'GET', url }))
+const asked = (name, data, urls = []) =>
+  askedFor(part(name, data), log(...urls))
 
+describe('askedFor', () => {
   test('is the latest request the page made for the part', () => {
     const page = '/jsonapi/node/page/abc'
     const entity = { type: 'node--page', uuid: 'abc' }
@@ -266,6 +266,39 @@ describe('askedFor', () => {
     ['DruxtBlock', { uuid: 'abc' }, '/jsonapi/block/block/abc'],
   ])('knows how a %s with %j asks', (name, data, url) => {
     expect(asked(name, data, [url, '/jsonapi/other/%E0%A4%A'])).toBe(url)
+  })
+})
+
+describe('askedFor, with names that start alike', () => {
+  test.each([
+    ['DruxtMenu', { name: 'main' }, '/jsonapi/menu_items/main_extra'],
+    [
+      'DruxtMenu',
+      { name: 'main' },
+      '/jsonapi/menu_link_content/menu_link_content?filter[menu_name]=main-2',
+    ],
+    [
+      'DruxtBlockRegion',
+      { name: 'header' },
+      '/jsonapi/block/block?r=header_top',
+    ],
+    [
+      'DruxtBlockRegion',
+      { name: 'header' },
+      '/jsonapi/block/block?r=sub_header',
+    ],
+    [
+      'DruxtView',
+      { viewId: 'recipes', displayId: 'page_1' },
+      '/jsonapi/views/recipes/page_10',
+    ],
+  ])('does not take another for %s with %j', (name, data, url) => {
+    expect(asked(name, data, [url])).toBe('')
+  })
+
+  test('finds the whole name after one that starts with it', () => {
+    const url = '/jsonapi/block/block?a=header_top&r=header'
+    expect(asked('DruxtBlockRegion', { name: 'header' }, [url])).toBe(url)
   })
 })
 
@@ -359,6 +392,18 @@ describe('layout', () => {
     // The name is 187 wide, and neither side of the part has that.
     expect(side(rect(150, 300, 20, 30), 320)).toEqual([133, undefined])
     expect(side(rect(20, 300, 20, 30), 160)).toEqual([0, undefined])
+  })
+
+  test('keeps a label in the window of a page scrolled across', () => {
+    const name = 'paragraphs/Navigation'
+    const side = (box) => {
+      const [{ label }] = layout([at(box, { name })], { width: 1300, x: 500 })
+      return [label.left, label.right]
+    }
+    // `layout` is given the box in the window, and answers for the page.
+    expect(side(rect(100, 300, 100, 30))).toEqual([600, undefined])
+    expect(side(rect(-50, 300, 100, 30))).toEqual([500, undefined])
+    expect(side(rect(1200, 300, 80, 30))).toEqual([undefined, -480])
   })
 
   test('leaves out a part with no size', () => {

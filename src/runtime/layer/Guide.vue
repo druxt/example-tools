@@ -4,6 +4,7 @@
     id="druxt-example-guide-title"
     ref="panel"
     class="druxt-example-panel--guide"
+    :class="{ 'is-left': isLeft }"
     :title="tools.t('tryIt')"
     @close="hide"
   >
@@ -158,7 +159,7 @@ import { openFile } from '../files.js'
 import DruxtExampleTokens from '../tokens.js'
 import copies from './copies.js'
 import DruxtExamplePanel from './Panel.vue'
-import { isNarrow, reveal } from './reveal.js'
+import { isNarrow, isRight, reveal } from './reveal.js'
 
 const LIT = 'druxt-example-lit'
 
@@ -174,7 +175,7 @@ export default {
     focused: { type: Boolean, default: false },
   },
 
-  data: () => ({ lost: null, opening: null }),
+  data: () => ({ isLeft: false, lost: null, opening: null }),
 
   computed: {
     tools: ({ $druxtExample }) => $druxtExample,
@@ -197,7 +198,7 @@ export default {
   },
 
   beforeDestroy() {
-    clearTimeout(this.litTimer)
+    this.putOut()
   },
 
   methods: {
@@ -216,6 +217,8 @@ export default {
 
     // An open step closes, as its button says it will.
     choose(index) {
+      // An editor that is still starting is another step's.
+      this.turnOf = null
       this.opening = null
       this.lost = null
       this.tools.choose(index === this.tools.step ? -1 : index)
@@ -250,8 +253,10 @@ export default {
     },
 
     async open(file) {
+      const turn = (this.turnOf = {})
       this.opening = 'busy'
-      this.opening = (await openFile(this.tools, file)) ? null : 'failed'
+      const isOpen = await openFile(this.tools, file)
+      if (turn === this.turnOf) this.opening = isOpen ? null : 'failed'
     },
 
     // Lights up the part of the page a step is about, for a moment: the first
@@ -263,9 +268,18 @@ export default {
       this.lost = el ? null : step
       if (!el) return
       reveal(el)
+      // To the other side of the page from the part.
+      this.isLeft = isRight(el)
+      this.putOut()
       el.classList.add(LIT)
+      this.lit = el
+      this.litTimer = setTimeout(this.putOut, 3000)
+    },
+
+    putOut() {
       clearTimeout(this.litTimer)
-      this.litTimer = setTimeout(() => el.classList.remove(LIT), 3000)
+      if (this.lit) this.lit.classList.remove(LIT)
+      this.lit = null
     },
   },
 }

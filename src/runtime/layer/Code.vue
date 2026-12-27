@@ -138,7 +138,7 @@ import { askedFor } from '../inspector.js'
 import copies from './copies.js'
 import DruxtExamplePanel from './Panel.vue'
 import DruxtExampleRaw from './Raw.vue'
-import { isNarrow, reveal } from './reveal.js'
+import { isNarrow, isRight, reveal } from './reveal.js'
 import DruxtExampleSource from './Source.vue'
 
 const WORDS = {
@@ -214,12 +214,15 @@ export default {
 
   methods: {
     async start() {
+      // What is asked for one part is not for the next, the same one again
+      // included.
+      const turn = (this.turnOf = {})
       const { el, file } = this.part
       const { activeElement } = document
       if (!this.$el.contains(activeElement)) this.before = activeElement
       this.tab = this.tabs[0] || ''
       Object.assign(this, { failed: false, missing: false, source: '' })
-      this.isLeft = !!el && this.isRight(el)
+      this.isLeft = !!el && isRight(el)
       if (el && isNarrow()) reveal(el)
       this.$refs.panel.focus()
       if (!file) return
@@ -229,16 +232,9 @@ export default {
       } catch (e) {
         // Said below.
       }
-      if (file !== this.part.file) return
+      if (turn !== this.turnOf) return
       this.source = source
       this.missing = !source
-    },
-
-    /** Whether a part is in the right of the window, and leaves room there. */
-    isRight(el) {
-      const { left, width } = el.getBoundingClientRect()
-      const middle = left + width / 2
-      return width < window.innerWidth * 0.6 && middle > window.innerWidth / 2
     },
 
     turn(by) {
@@ -249,7 +245,9 @@ export default {
     },
 
     async open() {
-      this.failed = !(await openFile(this.tools, this.part.file))
+      const turn = this.turnOf
+      const isOpen = await openFile(this.tools, this.part.file)
+      if (turn === this.turnOf) this.failed = !isOpen
     },
   },
 }

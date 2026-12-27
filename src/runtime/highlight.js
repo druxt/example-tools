@@ -129,7 +129,10 @@ const markup = (text, inTag = false) => {
       else {
         add('mark', end)
         // The rest of a script or a style is code of its own.
-        const code = { script, style: styles }[end === '>' ? within : '']
+        const isOpen = end === '>'
+        const code =
+          (isOpen && within === 'script' && script) ||
+          (isOpen && within === 'style' && styles)
         const close = text.indexOf(`</${within}`, index)
         if (code) {
           const inner = text.slice(index, close < 0 ? text.length : close)

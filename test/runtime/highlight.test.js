@@ -144,6 +144,8 @@ describe('highlight', () => {
       "<p>'a",
       '<',
       'a < b',
+      '<constructor>a</constructor>',
+      '<toString>a',
     ]) {
       expect(joined(text, 'a.vue')).toBe(text)
     }
