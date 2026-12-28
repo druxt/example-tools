@@ -86,6 +86,31 @@ describe('describe', () => {
     ).toMatchObject({ drawn: '', options: [], file: '' })
   })
 
+  test('has the file whose own template draws a module', () => {
+    const file = 'components/EntityForm.vue'
+    const from = (scopedSlots, component, more) =>
+      part(
+        'DruxtEntityForm',
+        {},
+        {
+          $vnode: {
+            context: { $options: { __exampleFile: file } },
+            data: { scopedSlots },
+          },
+          component,
+          ...more,
+        }
+      ).slotOf
+    const slots = { default: () => [] }
+    expect(from(slots, { options: [] })).toBe(file)
+    expect(from({ header: () => [] }, { options: [] })).toBe('')
+    expect(from(undefined)).toBe('')
+    // With `wrapper` set, Druxt looks for a component all the same.
+    expect(from(slots, { options: ['A'] })).toBe('')
+    const drawn = { $options: { __exampleFile: 'components/A.vue' } }
+    expect(from(slots, {}, { $refs: { component: drawn } })).toBe('')
+  })
+
   test('has a page of the documentation for each Druxt module', () => {
     for (const { docs } of Object.values(KINDS)) {
       expect(docs).toMatch(/^[a-z]+$/)

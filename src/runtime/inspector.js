@@ -61,6 +61,16 @@ const drupalName = (vm, kind) => {
 /** The file a component is in, which the build gives the example's own. */
 const fileOf = (vm) => ((vm || {}).$options || {}).__exampleFile || ''
 
+/**
+ * The file of the example's that draws a Druxt module in its own template, as
+ * the module's default slot. Druxt then looks for no component to draw it.
+ */
+const slotOf = ({ $vnode, component }) => {
+  const { context, data } = $vnode || {}
+  if (((component || {}).options || []).length) return ''
+  return ((data || {}).scopedSlots || {}).default ? fileOf(context) : ''
+}
+
 // A component of the example's that is here draws something of Druxt's.
 const WRAPPER = /(?:^|\/)components\/druxt\//
 
@@ -101,6 +111,7 @@ export const describe = (vm) => {
     drawn: is === 'DruxtWrapper' ? '' : is,
     options,
     file: drawing,
+    slotOf: drawing ? '' : slotOf(vm),
     docs: meta.docs,
     asks: addresses(vm, meta.kind),
     quiet: meta.kind === 'field' || QUIET.test(vm.type || ''),

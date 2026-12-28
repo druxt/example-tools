@@ -88,6 +88,19 @@
     .druxt-example-raw,
     [data-druxt-example='layer']
   )
+  :is(code, pre) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:is(
+    .druxt-example-bar,
+    .druxt-example-note,
+    .druxt-example-raw,
+    [data-druxt-example='layer']
+  )
   :is(a, button, summary) {
   box-sizing: border-box;
   width: auto;
@@ -636,8 +649,7 @@
 }
 .druxt-example-raw .druxt-example-raw__request {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 3px 14px;
+  grid-template-columns: minmax(0, 1fr);
   font: 13px/1.55 var(--druxt-example-mono);
 }
 .druxt-example-raw__request > div {
@@ -647,13 +659,16 @@
 }
 .druxt-example-raw .druxt-example-raw__request dt {
   color: var(--druxt-example-ink-2);
+  overflow-wrap: anywhere;
 }
 .druxt-example-raw .druxt-example-raw__request > div dt {
+  flex: none;
   color: var(--druxt-example-accent);
   font-weight: 700;
 }
 .druxt-example-raw .druxt-example-raw__request dd {
   min-width: 0;
+  margin-bottom: 6px;
   overflow-wrap: anywhere;
 }
 .druxt-example-raw__status {
@@ -666,10 +681,39 @@
 .druxt-example-raw .druxt-example-raw__status p {
   flex: 1;
   display: flex;
-  gap: 14px;
+  gap: 10px;
   color: var(--druxt-example-ink-2);
   font-size: 13px;
   white-space: nowrap;
+}
+.druxt-example-raw .druxt-example-raw__status .druxt-example-action {
+  justify-content: center;
+  min-width: 44px;
+}
+.druxt-example-raw .druxt-example-raw__word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+/* With room for it, each value is beside its name, and each button has its
+   word. */
+.druxt-example-raw.is-wide .druxt-example-raw__request {
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  gap: 3px 14px;
+}
+.druxt-example-raw.is-wide .druxt-example-raw__request dd {
+  margin-bottom: 0;
+}
+.druxt-example-raw.is-wide .druxt-example-raw__status p {
+  gap: 14px;
+}
+.druxt-example-raw.is-wide .druxt-example-raw__word {
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
 }
 .druxt-example-raw__status strong {
   color: #00695e;
@@ -1477,27 +1521,6 @@
   }
   .druxt-example-note__actions {
     padding-left: 6px;
-  }
-  .druxt-example-raw .druxt-example-raw__request {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-  .druxt-example-raw .druxt-example-raw__request dd {
-    margin-bottom: 6px;
-  }
-  .druxt-example-raw .druxt-example-raw__status p {
-    gap: 10px;
-  }
-  .druxt-example-raw .druxt-example-raw__word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-  .druxt-example-raw .druxt-example-raw__status .druxt-example-action {
-    justify-content: center;
-    min-width: 44px;
   }
 }
 

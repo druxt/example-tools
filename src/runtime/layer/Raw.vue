@@ -1,7 +1,7 @@
 <!-- What Drupal answers: the request, how it went, and the JSON as a tree. It
      asks as it opens, with GET, through the site's own Druxt client. -->
 <template>
-  <div class="druxt-example-raw">
+  <div class="druxt-example-raw" :class="{ 'is-wide': wide }">
     <p v-if="!address" class="druxt-example-raw__message">
       {{ t('elsewhere') }}
     </p>
@@ -95,6 +95,9 @@ import DruxtExampleIcon from '../icon.js'
 import { word } from '../text.js'
 import DruxtExampleJson from './Json.vue'
 
+/** From this width, each value is beside its name and each button has its word. */
+const WIDE = 560
+
 export default {
   name: 'DruxtExampleRaw',
 
@@ -105,7 +108,7 @@ export default {
     path: { type: String, required: true },
   },
 
-  data: () => ({ busy: true, copied: '', result: {}, turn: 0 }),
+  data: () => ({ busy: true, copied: '', result: {}, turn: 0, wide: false }),
 
   computed: {
     axios: ({ $druxt }) => ($druxt || {}).axios || { defaults: {} },
@@ -116,12 +119,21 @@ export default {
   watch: { path: 'run' },
 
   mounted() {
+    // By the room it has, as a note can be narrow in a wide window. A Nuxt 2
+    // site's CSS build breaks a container query, so this measures.
+    if (typeof ResizeObserver !== 'undefined') {
+      this.sizes = new ResizeObserver(([{ contentRect }]) => {
+        this.wide = contentRect.width >= WIDE
+      })
+      this.sizes.observe(this.$el)
+    }
     this.run()
   },
 
   beforeDestroy() {
     this.turn++
     clearTimeout(this.timer)
+    if (this.sizes) this.sizes.disconnect()
   },
 
   methods: {

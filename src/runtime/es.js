@@ -74,8 +74,11 @@ export default {
   sourceCode: 'Código fuente',
   fold: 'Líneas {from} a {to}',
   noSource: 'Este sitio no tiene el código del archivo.',
-  ownDrawing:
-    'Druxt dibujó esto por sí mismo. Para dibujarlo de otra forma, añade un componente con uno de los nombres que probó.',
+  ownDrawing: 'Druxt dibujó esto por sí mismo.',
+  drawAnother:
+    'Para dibujarlo de otra forma, añade un componente con uno de los nombres que probó.',
+  slotDrawing:
+    '{name} dibuja esto en su propia plantilla, así que Druxt no buscó ningún componente.',
   inside: 'Dentro de {name}',
   inSlot: 'Lo que muestra este slot aquí',
   backTo: 'Volver a {name}',
