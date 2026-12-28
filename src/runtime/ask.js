@@ -1,13 +1,15 @@
 import { pathUnder, withoutEndSlash } from './slashes.js'
-import { insideValue, isSecret, withoutLogin, withoutSecrets } from './tools.js'
+import {
+  insideValue,
+  isNamed,
+  isSecret,
+  withoutLogin,
+  withoutSecrets,
+} from './tools.js'
 
 // A credential in the middle of a text, such as a link in Drupal's answer
 // that repeats the query it was asked with.
 const IN_TEXT = /([?&](?:amp;)?)([^=?&#"'\s<>]+=)([^&#"'\s<]*)/gi
-// A field of its own, in either way to write a name of more than one word.
-const NAMED =
-  /(?:^|[_-])(?:token|secret|password|pass|jwt|(?:api|access|private)[_-]?key)$/i
-const isNamed = (key) => NAMED.test(key.replace(/([a-z\d])([A-Z])/g, '$1_$2'))
 const isSet = (value) => value !== null && typeof value !== 'boolean'
 
 /** Why there is nothing to show, by the status Drupal answered with. */

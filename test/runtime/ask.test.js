@@ -268,3 +268,42 @@ describe('ask', () => {
     })
   })
 })
+
+test('a credential goes by the same names in an address and in an answer', () => {
+  for (const name of ['pass', 'user_pass', 'accessKey', 'account[pass]']) {
+    const { href } = addressOf(`/jsonapi?${name}=hush&page=2`, {
+      page: 'https://example.com/',
+    })
+    expect(href).toBe('https://example.com/jsonapi?page=2')
+    expect(scrub(`/jsonapi?${name}=hush&b=1`)).toBe(`/jsonapi?${name}=…&b=1`)
+  }
+  expect(scrub({ pass: 'hush', accessKey: 'hush' })).toEqual({
+    pass: '…',
+    accessKey: '…',
+  })
+  // A name that only has one of them in a longer word is another thing.
+  expect(scrub('/jsonapi?bypass=1&compass=n')).toBe(
+    '/jsonapi?bypass=1&compass=n'
+  )
+  expect(scrub({ bypass: 'yes' })).toEqual({ bypass: 'yes' })
+})
+
+test('scrub takes no longer for each address the more there are', () => {
+  const count = 60000
+  const started = Date.now()
+  expect(scrub('https://a:b@example.com/a '.repeat(count))).toBe(
+    'https://example.com/a '.repeat(count)
+  )
+  // Well under a second. A search back from each took over ten.
+  expect(Date.now() - started).toBeLessThan(2000)
+})
+
+test('scrub sees where a query ends, with more than one address in a text', () => {
+  expect(
+    scrub(
+      '/a?next=//ana:p&ss@example.com&b=c@d "//ana:p&a=b@example.com" /b?to=//eve:x@example.com&c=d@e'
+    )
+  ).toBe(
+    '/a?next=//example.com&b=c@d "//example.com" /b?to=//example.com&c=d@e'
+  )
+})

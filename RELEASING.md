@@ -87,8 +87,9 @@ Rerun **all** jobs, not only the failed one. The `pack` job chooses the
 dist-tag, so a rerun of the failed job alone keeps the old choice.
 
 A rerun can't publish an alpha once a newer one of the same major has its tag. It
-stops, and the newer alpha has the same changes. Once a newer major has `next`, an
-older one uses its own tag, such as `next-1`.
+stops. Check that the newer alpha has the same changes: one from another release
+branch may not. Once a newer major has `next`, an older one uses its own tag, such
+as `next-1`.
 
 A version is released once npm has it and its GitHub Release exists. If a run
 stops between the two, the rerun skips the publish and creates the Release.
@@ -109,9 +110,11 @@ the setup is done, the workflow stops after packing.
 
    GitHub keeps the artifact for seven days. If it is gone, rerun all jobs of
    an earlier run that had it. With no such run, pack one yourself from a clean
-   checkout of `1.0.x`: `npm ci`, `npm run build`, then `npm pack`. By then its
-   version is an alpha, so publish it with `--tag next`. The next changeset
-   brings the first `dev` version.
+   checkout of `1.0.x`: `npm ci`, `npm run build`, then `npm pack`. Check
+   the version in the tarball's name. If it is an alpha, publish it with
+   `--tag next`, and the next changeset brings the first `dev` version. If it is
+   `0.0.0`, don't publish it. Merge the version pull request first, and pack
+   again.
 
    npm gives the first version of a package the `latest` tag too, whatever
    `--tag` says. After the first alpha, move it:

@@ -258,9 +258,11 @@ size, and the answer as a tree that folds.
 - It uses that client, so a header the site adds in an interceptor is sent. No
   header is shown, and **Open** is left out when there was one, since a new tab
   can't send it.
-- Credentials in the address are left out of what is shown, copied and opened. Those
-  in the links of an answer are left out of what is shown and copied. **Open** goes
-  to Drupal, and shows its answer as it is.
+- A credential is known by its name, such as `token`, `password` or `api_key`, or by
+  its place before an address's host. One in the address is left out of what is
+  shown, copied and opened. One in an answer is left out of what is shown and
+  copied. One with another name stays. **Open** goes to Drupal, and shows its answer
+  as it is.
 
 ## The components
 
