@@ -1,6 +1,11 @@
 import { readdirSync, readFileSync } from 'fs'
 import { join, resolve } from 'path'
-import { foldsOf, highlight, highlightLines } from '../../src/runtime/highlight'
+import {
+  foldsOf,
+  highlight,
+  highlightLines,
+  lineOf,
+} from '../../src/runtime/highlight'
 
 /** The tokens with a kind, as `kind:text`. */
 const kinds = (text, file) =>
@@ -183,6 +188,24 @@ test('highlightLines has a list of tokens for each line', () => {
     [['comment', 'b */']],
     [['', 'c']],
   ])
+})
+
+describe('lineOf', () => {
+  const at = (text, find) => lineOf(highlightLines(text, 'a.vue'), find)
+
+  test('finds a line of the code before one of a comment', () => {
+    const text = `<!--
+  Swap this: <h3>{{ text }}</h3>
+-->
+<template>
+  <h3>{{ text }}</h3> <!-- <b> -->
+</template>`
+    expect(at(text, '<h3>{{ text }}</h3>')).toBe(4)
+    expect(at(text, '<b>')).toBe(4)
+    expect(at(text, 'Swap')).toBe(1)
+    expect(at(text, 'gone')).toBe(-1)
+    expect(at(text, '')).toBe(-1)
+  })
 })
 
 describe('foldsOf', () => {

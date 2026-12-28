@@ -833,6 +833,28 @@
   outline: 2px solid #7cc5f1;
   outline-offset: -2px;
 }
+/* An import of another of the example's files, which goes to it, and a part
+   in a slot. */
+[data-druxt-example='layer'] .druxt-example-source__link {
+  padding: 0;
+  border-radius: 2px;
+  font: inherit;
+  text-decoration: underline dotted #8496a8;
+  text-underline-offset: 3px;
+  white-space: pre;
+}
+[data-druxt-example='layer'] .druxt-example-source__link:hover {
+  background: #2c3f52;
+  text-decoration-style: solid;
+}
+[data-druxt-example='layer'] .druxt-example-source__link:focus-visible {
+  outline: 2px solid #7cc5f1;
+  outline-offset: 1px;
+}
+/* What a slot renders, which is not in the file. */
+.druxt-example-source .is-rendered {
+  background: rgba(111, 191, 240, 0.1);
+}
 .druxt-example-source small {
   color: #8496a8;
 }
@@ -1209,6 +1231,26 @@
   }
 }
 
+/* Folded, the code panel is its name and its buttons, at the lower edge. */
+.druxt-example-panel--code.is-folded {
+  top: auto;
+  height: auto;
+}
+.is-folded > .druxt-example-tabs {
+  display: none;
+}
+.druxt-example-panel.is-folded > .druxt-example-panel__body {
+  flex-basis: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.druxt-example-panel__fold .druxt-example-icon {
+  transition: transform 220ms ease-in-out;
+}
+.is-folded .druxt-example-panel__fold .druxt-example-icon {
+  transform: rotate(180deg);
+}
+
 /* "Try it". */
 [data-druxt-example='layer'] .druxt-example-main-action {
   display: flex;
@@ -1429,6 +1471,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .druxt-example-panel__fold .druxt-example-icon {
+    transition: none;
+  }
   .druxt-example-lit {
     animation: none;
   }

@@ -174,6 +174,90 @@ describe('createInspector', () => {
     app.$destroy()
   })
 
+  test('lists what is in the slots of a file, and not what it wrote', () => {
+    const App = Vue.extend()
+    const inspector = createInspector(App)
+    const file = (name, render) =>
+      App.extend({ __exampleFile: `components/${name}.vue`, render })
+    const Word = file('Word', (h) => h('p'))
+    const Card = file('Card', (h) => h('article', [h(Word)]))
+    const Note = file('Note', (h) => h('aside'))
+    // It has a note of its own, and its slot is in a frame of its own.
+    const Frame = file('Frame', function (h) {
+      return h('section', this.$slots.default)
+    })
+    const Page = file('druxt/Page', function (h) {
+      return h('div', [h(Note), h(Frame, this.$slots.default)])
+    })
+    // Not a part itself, as one of a module's own that picks what to draw.
+    const Picker = App.extend({ render: (h) => h(Card) })
+    const Entity = App.extend({
+      name: 'DruxtEntity',
+      data: () => ({ type: 'node--page', uuid: 'a' }),
+      render: (h) =>
+        h('main', [
+          h(Page, { ref: 'component' }, [h(Picker), h(Frame, [h(Word)])]),
+        ]),
+    })
+    const app = new App({ render: (h) => h(Entity) })
+    document.body.appendChild(app.$mount().$el)
+    const { getBoundingClientRect } = Element.prototype
+    Element.prototype.getBoundingClientRect = () => ({ width: 9, height: 9 })
+    const inside = (one) => inspector.inSlots(one).map(({ name }) => name)
+    const parts = inspector.parts()
+    const named = (name) => parts.find((one) => one.name === name)
+    expect(inside(named('DruxtEntity'))).toEqual(['Card', 'Frame'])
+    // The file alone, as a note has it.
+    expect(inside({ file: 'components/druxt/Page.vue' })).toEqual([
+      'Card',
+      'Frame',
+    ])
+    expect(inside(named('Card'))).toEqual([])
+    expect(inside({ file: 'components/Gone.vue' })).toEqual([])
+    Element.prototype.getBoundingClientRect = getBoundingClientRect
+    app.$destroy()
+  })
+
+  test('knows which slot has a part, where it can be asked', () => {
+    const App = Vue.extend()
+    const inspector = createInspector(App)
+    const Card = App.extend({
+      __exampleFile: 'components/Card.vue',
+      props: ['title'],
+      render: (h) => h('article'),
+    })
+    const Section = App.extend({
+      __exampleFile: 'components/Section.vue',
+      render(h) {
+        const { header, main, row } = this.$scopedSlots
+        return h('section', [header(), main(), row({ item: { title: 'c' } })])
+      },
+    })
+    const card = (h, title) => h(Card, { props: { title } })
+    const app = new App({
+      render: (h) =>
+        h(Section, {
+          scopedSlots: {
+            a: () => [card(h, 'a')],
+            header: () => [h('div', [card(h, 'a')])],
+            main: () => [card(h, 'b')],
+            row: ({ item }) => [card(h, item.title)],
+          },
+        }),
+    })
+    document.body.appendChild(app.$mount().$el)
+    const { getBoundingClientRect } = Element.prototype
+    Element.prototype.getBoundingClientRect = () => ({ width: 9, height: 9 })
+    const parts = inspector.inSlots({ file: 'components/Section.vue' })
+    expect(parts.map(({ slots }) => slots)).toEqual([
+      ['a', 'header'],
+      ['main'],
+      [],
+    ])
+    Element.prototype.getBoundingClientRect = getBoundingClientRect
+    app.$destroy()
+  })
+
   test('lists the parts on the page, and says when they change', async () => {
     const App = Vue.extend()
     const inspector = createInspector(App)

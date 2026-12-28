@@ -225,7 +225,8 @@ export default [{ title: 'Change the content', body: '...', pane: Workspaces }]
 ```
 
 While the site runs for editing, a step's file opens in the editor. That is the
-one `EDITOR` names, or `code`.
+one `EDITOR` names, or `code`. StackBlitz, VS Code and the editors made from it go
+to the step's line too.
 
 ## The notes
 
@@ -275,11 +276,15 @@ Pointing at a part, or moving the keyboard to it, outlines it and shows its name
 click chooses it and opens the code panel, on the other side of the window:
 
 - **Code** is the file that drew the part. The arrow beside a line folds the element
-  that starts there
+  that starts there. An import of another of the site's files opens that file.
+  A `<slot>` opens to the parts it renders on this page, and each goes to its own code
 - **Raw JSON:API** is what Drupal answers for it
 - **Names tried** is the names Druxt looked for, in order, and the one it used
 - **Page** is every part of the page, each under the one it is in. Choosing one goes
   to it, and the list stays open
+
+The arrow at the top folds the panel down to its name and its buttons. It does so by
+itself once **Open in the editor** has the file open, so the page can be seen.
 
 `$druxtExample.show('components/Card.vue')` opens the same panel for any file.
 

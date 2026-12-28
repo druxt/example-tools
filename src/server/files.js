@@ -5,10 +5,12 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   statSync,
 } from 'fs'
 import { dirname, join, relative, resolve, sep } from 'path'
+import { highlightLines, lineOf } from '../runtime/highlight'
 import { withoutEndSlash } from '../runtime/slashes'
 
 // The example's own code, by its path from the application's directory. No
@@ -140,6 +142,19 @@ const words = (command) =>
     word.replace(/"([^"]*)"|'([^']*)'/g, '$1$2')
   )
 
+// VS Code, and the editors made from it, go to a line with -g. StackBlitz's
+// `code` does too.
+const GOES =
+  /^(?:.*[\\/])?(?:code|code-insiders|codium|cursor|windsurf)(?:\.cmd)?$/
+
+/** An editor's arguments for a file, and for the line that has a text. */
+const argsFor = (command, root, file, text) => {
+  if (!text || !GOES.test(command)) return [file]
+  const source = readFileSync(join(root, file), 'utf8')
+  const line = lineOf(highlightLines(source, file), text)
+  return line < 0 ? [file] : ['-g', `${file}:${line + 1}`]
+}
+
 // Whether a request comes from this site's own pages. Another site's page can
 // send a POST here too, which would start the reader's editor. A browser says
 // where a request is from in Sec-Fetch-Site, or at least in Origin. A request
@@ -156,7 +171,8 @@ const own = ({ headers = {} }) => {
  *
  * StackBlitz has a `code` command that opens a file in its editor, and sets
  * EDITOR to it. On a computer, EDITOR or `code` is the editor there. The
- * request names the file. The reply is 204 when the editor was started, 403
+ * request names the file, and can have the text of the line to go to. The
+ * reply is 204 when the editor was started, 403
  * for a request from another site, 404 for a file that is not shown, and 501
  * when the editor does not start, or ends at once with an error.
  *
@@ -179,7 +195,8 @@ export const opener =
     } = {}
   ) =>
   (req, res) => {
-    const file = new URL(req.url, 'http://localhost').searchParams.get('file')
+    const { searchParams } = new URL(req.url, 'http://localhost')
+    const file = searchParams.get('file')
     let replied = false
     const reply = (status) => {
       if (replied) return
@@ -193,17 +210,22 @@ export const opener =
     const options = { cwd: root, stdio: 'ignore' }
     let child
     try {
+      const [command, ...given] = words(editor)
+      const args = argsFor(command, root, file, searchParams.get('line'))
       if (platform === 'win32') {
         // VS Code's launcher there is code.cmd, which only cmd can run. A
         // shown file's path has nothing in it to escape.
-        child = run(`${editor} "${file}"`, [], {
+        const last = args.pop()
+        child = run([editor, ...args, `"${last}"`].join(' '), [], {
           ...options,
           shell: true,
           windowsHide: true,
         })
       } else {
-        const [command, ...args] = words(editor)
-        child = run(command, [...args, file], { ...options, detached: true })
+        child = run(command, [...given, ...args], {
+          ...options,
+          detached: true,
+        })
       }
     } catch (e) {
       return reply(501)

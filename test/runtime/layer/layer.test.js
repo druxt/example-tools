@@ -555,6 +555,146 @@ describe('Code', () => {
     expect(inspector.stopped).toHaveBeenCalled()
   })
 
+  test('goes to a file that the code imports, and back', async () => {
+    const site = {
+      'components/Card.vue':
+        "<script>\nimport { a } from 'druxt'\nimport T from './Teaser'\n</script>",
+      'components/Teaser.vue': '<template />',
+    }
+    global.fetch = jest.fn(async (url) => {
+      const text = site[url.replace('/_example/source/', '')]
+      return {
+        ok: !!text,
+        headers: { get: () => 'text/plain' },
+        text: async () => text,
+      }
+    })
+    const part = partAt(place(), { file: 'components/Card.vue' })
+    const { tools, wrapper } = await show(part)
+    const imports = () => wrapper.findAll('.druxt-example-source__link')
+    // A package is not one of the example's files.
+    expect(imports().wrappers.map((one) => one.text())).toEqual(["'./Teaser'"])
+    await imports().at(0).trigger('click')
+    await settle()
+    expect(wrapper.find('h2').text()).toBe('Teaser.vue')
+    expect(wrapper.find('.druxt-example-path').text()).toBe(
+      'components/Teaser.vue'
+    )
+    // It is still about the same part of the page.
+    expect(tools.selected).toMatchObject({ el: part.el, depth: part.depth })
+    const back = wrapper.find('.druxt-example-link')
+    expect(back.text()).toBe('Back to DruxtMenu')
+    await back.trigger('click')
+    await settle()
+    expect(wrapper.find('.druxt-example-path').text()).toBe(
+      'components/Card.vue'
+    )
+    // The site has no copy of it.
+    delete site['components/Teaser.vue']
+    await imports().at(0).trigger('click')
+    await settle()
+    expect(wrapper.find('h2').text()).toBe('DruxtMenu')
+    expect(wrapper.text()).toContain('does not have the file')
+    // Another part was chosen while it looked.
+    site['components/Teaser.vue'] = '<template />'
+    imports().at(0).trigger('click')
+    tools.show('components/Card.vue')
+    await settle()
+    expect(wrapper.find('h2').text()).toBe('Card.vue')
+  })
+
+  test('opens a slot to what it renders, and goes there', async () => {
+    serve({ text: '<div>\n  <slot />\n  <slot-machine />\n</div>\n' })
+    const card = partAt(place(), { file: 'components/druxt/Card.vue' })
+    card.el.textContent = `  Six months
+      without a car: what I found out about the city`
+    const menu = partAt(place(), { file: '' })
+    menu.el.textContent = 'Home'
+    const inspector = inspect([])
+    inspector.inSlots = () => [card, menu]
+    const tools = createTools({})
+    const part = partAt(place())
+    tools.show(part)
+    const wrapper = draw(Code, tools, { propsData: { inspector } })
+    await settle()
+    const slot = () => button(wrapper, 'What this slot renders here')
+    expect(slot().attributes('aria-expanded')).toBe('false')
+    await slot().trigger('click')
+    expect(slot().attributes('aria-expanded')).toBe('true')
+    const rows = wrapper.findAll('.is-rendered')
+    // As an element that opens, whose lines are not the file's.
+    expect(
+      wrapper.findAll('li').wrappers.map((one) => one.element.textContent)
+    ).toEqual([
+      '<div>',
+      '  <slot>',
+      '    <Card>Six months without a car: what I found o…</Card>',
+      '    <DruxtMenu>Home</DruxtMenu>',
+      '  </slot>',
+      '  <slot-machine />',
+      '</div>',
+    ])
+    expect(rows.at(0).attributes('data-line')).toBeUndefined()
+    await rows.at(1).find('button').trigger('click')
+    expect(wrapper.emitted('show')[0][0]).toMatchObject({
+      el: menu.el,
+      from: { el: part.el },
+    })
+    await slot().trigger('click')
+    expect(wrapper.find('.is-rendered').exists()).toBe(false)
+    expect(wrapper.findAll('li').at(1).text()).toBe('<slot />')
+  })
+
+  test('has in a named slot what is known to be in it', async () => {
+    serve({
+      text: `<div>
+  <slot name="header" />
+  <slot
+    name="main"
+  />
+  <slot name="footer" />
+  <slot :name="other" />
+  <slot />
+</div>`,
+    })
+    const inSlot = (slot) =>
+      partAt(place(), { file: `components/${slot}.vue`, slots: [slot] })
+    const inspector = inspect([])
+    inspector.inSlots = () => [inSlot('header'), inSlot('main')]
+    const tools = createTools({})
+    tools.show(partAt(place()))
+    const wrapper = draw(Code, tools, { propsData: { inspector } })
+    await settle()
+    const slots = wrapper
+      .findAll('.druxt-example-source__fold')
+      .filter((one) => /slot/.test(one.attributes('aria-label')))
+    expect(slots).toHaveLength(3)
+    const opened = []
+    for (const slot of slots.wrappers) {
+      await slot.trigger('click')
+      const rows = wrapper.findAll('.is-rendered').wrappers
+      opened.push(rows.map((one) => one.element.textContent.trim()))
+      await slot.trigger('click')
+    }
+    const [header, main] = ['<header></header>', '<main></main>']
+    // The last says its name in code, so it can be any of them.
+    expect(opened).toEqual([
+      [header, '</slot>'],
+      [main, '</slot>'],
+      [header, main, '</slot>'],
+    ])
+    // After the whole of a tag of more than one line.
+    await slots.at(1).trigger('click')
+    const lines = wrapper.findAll('li').wrappers
+    expect(lines.slice(2, 7).map((one) => one.element.textContent)).toEqual([
+      '  <slot',
+      '    name="main"',
+      '  >',
+      '    <main></main>',
+      '  </slot>',
+    ])
+  })
+
   test('folds an element of the code, and opens it again', async () => {
     serve({ text: '<div>\n  <p>\n    a\n  </p>\n</div>\n' })
     const { tools, wrapper } = await show(FILE)
@@ -600,14 +740,48 @@ describe('Code', () => {
   })
 
   test('opens the file in the editor, where there is one', async () => {
-    const { wrapper } = await show(FILE, { canOpen: true })
+    const { tools, wrapper } = await show(FILE, { canOpen: true })
     await button(wrapper, 'Open in the editor').trigger('click')
     await settle()
     expect(wrapper.text()).not.toContain('did not open')
+    expect(wrapper.text()).toContain('Open in the editor now.')
+    // Out of the way of the page, until it is asked for or another part is.
+    expect(wrapper.classes('is-folded')).toBe(true)
+    await button(wrapper, 'Show the code').trigger('click')
+    expect(wrapper.classes('is-folded')).toBe(false)
+    await button(wrapper, 'Hide the code').trigger('click')
+    expect(wrapper.classes('is-folded')).toBe(true)
+    tools.show('components/B.vue')
+    await settle()
+    expect(wrapper.classes('is-folded')).toBe(false)
     serve({ opens: false })
     await button(wrapper, 'Open in the editor').trigger('click')
     await settle()
     expect(wrapper.text()).toContain('The editor did not open')
+    expect(wrapper.text()).not.toContain('Open in the editor now.')
+    expect(wrapper.classes('is-folded')).toBe(false)
+  })
+
+  test('slides as it folds, unless less motion is asked for', async () => {
+    const { wrapper } = await show(FILE)
+    const slide = (wrapper.element.animate = jest.fn())
+    const heights = [600, 120, 120]
+    Object.defineProperty(wrapper.element, 'offsetHeight', {
+      get: () => heights.shift(),
+    })
+    let still = false
+    window.matchMedia = () => ({ matches: still })
+    await button(wrapper, 'Hide the code').trigger('click')
+    await settle()
+    expect(slide.mock.calls[0][0].map((one) => one.height)).toEqual([
+      '600px',
+      '120px',
+    ])
+    still = true
+    await button(wrapper, 'Show the code').trigger('click')
+    await settle()
+    expect(slide).toHaveBeenCalledTimes(1)
+    delete window.matchMedia
   })
 
   test('says nothing of an editor that was for another part', async () => {

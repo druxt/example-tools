@@ -29,11 +29,13 @@ export const readFile = async (tools, file) => {
  *
  * @param {object} tools - The tools object.
  * @param {string} file - The file, from the application's directory.
+ * @param {string} [line] - What the line to go to has in it.
  * @returns {Promise<boolean>} Whether the editor was started.
  */
-export const openFile = async (tools, file) => {
+export const openFile = async (tools, file, line = '') => {
   try {
-    const query = `?file=${encodeURIComponent(file)}`
+    const at = line && `&line=${encodeURIComponent(line)}`
+    const query = `?file=${encodeURIComponent(file)}${at}`
     const response = await fetch(address(tools, OPEN) + query, {
       method: 'POST',
     })

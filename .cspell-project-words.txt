@@ -60,6 +60,7 @@ siroc
 slashless
 stackblitz
 vfox
+vnode
 webcontainer
 yamllint
 NOSYSTEM

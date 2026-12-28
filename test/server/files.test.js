@@ -184,6 +184,7 @@ describe('opener', () => {
   const call = ({
     method = 'POST',
     file = FILE,
+    line,
     fails,
     throws,
     exits = 0,
@@ -206,7 +207,11 @@ describe('opener', () => {
         return child
       }
       const res = { end: () => resolve({ status: res.statusCode, ran }) }
-      const url = file === null ? '/' : `/?file=${encodeURIComponent(file)}`
+      const query = new URLSearchParams({
+        ...(file === null ? {} : { file }),
+        ...(line ? { line } : {}),
+      })
+      const url = `/?${query}`
       opener(root, { run, editor, platform, wait: 20 })(
         { method, url, headers },
         res
@@ -235,6 +240,20 @@ describe('opener', () => {
   ])("passes on the editor's own arguments: %s", async (editor, words) => {
     const [{ command, args }] = (await call({ editor })).ran
     expect([command, ...args]).toEqual([...words, FILE])
+  })
+
+  test.each([
+    ['code', 'the text', ['-g', `${FILE}:1`]],
+    ['/usr/bin/cursor -n', 'the text', ['-n', '-g', `${FILE}:1`]],
+    // The file has no such line, or the editor has another way to say it.
+    ['code', 'gone', [FILE]],
+    ['vim', 'the text', [FILE]],
+  ])('goes to a line, in %s: %s', async (editor, line, expected) => {
+    expect((await call({ editor, line })).ran[0].args).toEqual(expected)
+    if (editor !== 'code') return
+    const [{ command }] = (await call({ line, platform: 'win32' })).ran
+    const [last, ...rest] = [...expected].reverse()
+    expect(command).toBe(['code', ...rest, `"${last}"`].join(' '))
   })
 
   test('runs the editor through cmd on Windows, which finds code.cmd', async () => {

@@ -190,6 +190,27 @@ export const highlightLines = (text, file) => {
   return lines
 }
 
+/**
+ * The line that has a text in it: the first in the code itself, or else in a
+ * comment, which can have the same line to explain it.
+ *
+ * @param {string[][][]} lines - From `highlightLines`.
+ * @param {string} text - What to look for, which is on one line.
+ * @returns {number} Its index, or -1.
+ */
+export const lineOf = (lines, text) => {
+  if (!text) return -1
+  const has = (tokens) =>
+    tokens
+      .map(([, found]) => found)
+      .join('')
+      .includes(text)
+  const isCode = (tokens) =>
+    tokens.some(([kind, found]) => kind !== 'comment' && found.trim())
+  const inCode = lines.findIndex((one) => isCode(one) && has(one))
+  return inCode < 0 ? lines.findIndex(has) : inCode
+}
+
 // The elements that have no closing tag.
 const VOID =
   /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/

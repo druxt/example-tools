@@ -7,19 +7,38 @@
     id="druxt-example-code-title"
     ref="panel"
     class="druxt-example-panel--code"
-    :class="{ 'is-left': isLeft }"
+    :class="{ 'is-left': isLeft, 'is-folded': isFolded }"
     :title="title"
     @close="tools.close()"
   >
     <template #line>
       <span v-if="shows">{{ shows }}</span>
       <button
-        v-if="part.around"
+        v-if="part.from"
+        class="druxt-example-link"
+        type="button"
+        @click="tools.show(part.from)"
+      >
+        {{ tools.t('backTo', { name: titleOf(part.from) }) }}
+      </button>
+      <button
+        v-else-if="part.around"
         class="druxt-example-link"
         type="button"
         @click="$emit('show', part.around)"
       >
         {{ tools.t('inside', { name: part.around.name }) }}
+      </button>
+    </template>
+
+    <template #action>
+      <button
+        class="druxt-example-icon-button druxt-example-panel__fold"
+        type="button"
+        :aria-label="tools.t(isFolded ? 'showCode' : 'hideCode')"
+        @click="fold(!isFolded)"
+      >
+        <DruxtExampleIcon name="down" />
       </button>
     </template>
 
@@ -75,6 +94,9 @@
           :line="part.line"
           :label="tools.t('sourceCode')"
           :t="tools.t"
+          :rendered="rendered"
+          @follow="follow"
+          @show="enter"
         />
         <p v-else-if="missing" class="druxt-example-panel__note" role="status">
           {{ tools.t('noSource') }}
@@ -122,6 +144,9 @@
     <p v-if="failed" class="druxt-example-panel__note" role="status">
       {{ tools.t('editorFailed') }}
     </p>
+    <p v-if="lost" class="druxt-example-panel__note" role="status">
+      {{ tools.t('noSource') }}
+    </p>
     <footer v-if="hasLinks" class="druxt-example-panel__foot">
       <a
         v-if="tools.link(part.file)"
@@ -150,7 +175,9 @@
         }}</a
       >
     </footer>
-    <p class="druxt-example-hidden" role="status">{{ copyStatus }}</p>
+    <p class="druxt-example-hidden" role="status">
+      {{ copyStatus || (opened ? tools.t('editorOpened') : '') }}
+    </p>
   </DruxtExamplePanel>
 </template>
 
@@ -194,8 +221,13 @@ export default {
 
   data: () => ({
     failed: false,
+    isFolded: false,
     isLeft: false,
+    lost: false,
     missing: false,
+    opened: false,
+    /** What the slots of the file have in them. */
+    rendered: [],
     source: '',
     tab: '',
     tree: [],
@@ -205,10 +237,7 @@ export default {
     tools: ({ $druxtExample }) => $druxtExample,
     // The layer takes the panel away as the part is closed.
     part: ({ tools }) => tools.selected || {},
-    title: ({ part }) =>
-      part.kind && part.kind !== 'component'
-        ? part.name
-        : (part.file || '').split('/').pop(),
+    title: ({ part, titleOf }) => titleOf(part),
     shows: ({ part, tools }) =>
       part.drupal ? tools.t(WORDS[part.kind], { what: part.drupal }) : '',
     raw: ({ part, tools }) => askedFor(part, tools.requests),
@@ -261,6 +290,9 @@ export default {
   },
 
   methods: {
+    titleOf: ({ file, kind, name }) =>
+      kind && kind !== 'component' ? name : (file || '').split('/').pop(),
+
     async start() {
       // What is asked for one part is not for the next, the same one again
       // included.
@@ -272,7 +304,15 @@ export default {
       // Whoever goes from part to part in the list stays in it.
       const isInTree = this.tab === 'tree' && this.tabs.includes('tree')
       if (!isInTree) this.tab = this.tabs[0] || ''
-      Object.assign(this, { failed: false, missing: false, source: '' })
+      Object.assign(this, {
+        failed: false,
+        isFolded: false,
+        lost: false,
+        missing: false,
+        opened: false,
+        rendered: [],
+        source: '',
+      })
       this.isLeft = !!el && isRight(el)
       if (el && (isNarrow() || isInTree)) reveal(el)
       if (!isInTree) this.$refs.panel.focus()
@@ -285,7 +325,31 @@ export default {
       }
       if (turn !== this.turnOf) return
       this.source = source
+      if (this.inspector && /<slot\b/.test(source))
+        this.rendered = this.inspector.inSlots(this.part)
       this.missing = !source
+    },
+
+    /**
+     * Goes to a file that this one imports: the first of these that is there.
+     * It is still about the same part of the page.
+     */
+    async follow(files) {
+      const { part, tools, turnOf } = this
+      this.lost = false
+      for (const file of files) {
+        const isThere = await readFile(tools, file).catch(() => '')
+        if (turnOf !== this.turnOf) return
+        if (!isThere) continue
+        const { depth, el } = part
+        return tools.show({ depth, el, file, from: part })
+      }
+      this.lost = true
+    },
+
+    /** Goes to a part that is in a slot of this one. */
+    enter(part) {
+      this.$emit('show', { ...part, from: this.part })
     },
 
     /** Reads the page's parts again. */
@@ -300,10 +364,32 @@ export default {
       this.$refs.tabs[next].focus()
     },
 
+    /**
+     * Folds the panel down to its name and its buttons, or opens it out. Its
+     * lower edge stays where it is, and the upper one slides.
+     */
+    async fold(isFolded) {
+      if (isFolded === this.isFolded) return
+      const { $el } = this
+      const before = $el.offsetHeight
+      this.isFolded = isFolded
+      await this.$nextTick()
+      if (!$el.animate) return
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const height = [before, $el.offsetHeight].map((size) => `${size}px`)
+      const frames = height.map((one) => ({ height: one, top: 'auto' }))
+      $el.animate(frames, { duration: 220, easing: 'ease-in-out' })
+    },
+
     async open() {
       const turn = this.turnOf
-      const isOpen = await openFile(this.tools, this.part.file)
-      if (turn === this.turnOf) this.failed = !isOpen
+      const { file, line } = this.part
+      this.opened = false
+      const isOpen = await openFile(this.tools, file, line)
+      if (turn !== this.turnOf) return
+      Object.assign(this, { failed: !isOpen, opened: isOpen })
+      // The editor has the code now, so the page can be seen instead.
+      if (isOpen) this.fold(true)
     },
   },
 }

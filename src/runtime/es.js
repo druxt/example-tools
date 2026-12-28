@@ -27,7 +27,9 @@ export default {
   copyFailed: 'No se copió. Selecciona el texto y cópialo.',
   copyPath: 'Copiar la ruta',
   showCode: 'Ver el código',
+  hideCode: 'Ocultar el código',
   openInEditor: 'Abrir en el editor',
+  editorOpened: 'Ya está abierto en el editor.',
   editorFailed:
     'El editor no se abrió. Busca el archivo en la lista de tu editor.',
   raw: 'JSON:API sin procesar',
@@ -69,6 +71,8 @@ export default {
   ownDrawing:
     'Druxt dibujó esto por sí mismo. Para dibujarlo de otra forma, añade un componente con uno de los nombres que probó.',
   inside: 'Dentro de {name}',
+  inSlot: 'Lo que muestra este slot aquí',
+  backTo: 'Volver a {name}',
   openOnGitHub: 'Abrir en GitHub',
   partDocs: 'Docs de {name}',
   showsRouter: 'Muestra la página en {what}',

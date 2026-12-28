@@ -189,6 +189,62 @@ export const boxOf = (el) => {
   }
 }
 
+/** Whether a component is another one, or somewhere below it. */
+const isWithin = (vm, outer) => {
+  for (let up = vm; up; up = up.$parent) if (up === outer) return true
+  return false
+}
+
+/**
+ * What came to a component in a slot, and has another component in it or is
+ * it: the outermost that was written somewhere outside.
+ */
+const givenAround = (vm, outer) => {
+  let given = null
+  for (let up = vm; up && up !== outer; up = up.$parent)
+    if (!isWithin(up.$vnode.context, outer)) given = up
+  return given
+}
+
+/** Whether two nodes are for the same component, with the same props. */
+const isSameNode = (a, b) => {
+  const [one, other] = [a, b].map((node) => node.componentOptions || {})
+  const [mine, theirs] = [one, other].map((from) => from.propsData || {})
+  return (
+    one.Ctor === other.Ctor &&
+    a.key === b.key &&
+    Object.keys({ ...mine, ...theirs }).every(
+      (key) => mine[key] === theirs[key]
+    )
+  )
+}
+
+/**
+ * The names of the slots that have a component in them. Vue keeps no note of
+ * that, so this asks each slot what it has. Druxt gives a part under a name of
+ * its own, and with the others in `default`.
+ */
+const slotsOf = ({ $vnode }, { $scopedSlots }) => {
+  const has = (nodes) =>
+    [nodes]
+      .flat()
+      .some(
+        (node) =>
+          node &&
+          (isSameNode(node, $vnode) ||
+            has(node.children) ||
+            has((node.componentOptions || {}).children))
+      )
+  return Object.keys($scopedSlots).filter((name) => {
+    try {
+      return has($scopedSlots[name]({}))
+    } catch (e) {
+      // It needs something that only its component can give it.
+      return false
+    }
+  })
+}
+
 const depthOf = (vm) => {
   let depth = 0
   for (let up = vm.$parent; up; up = up.$parent) depth++
@@ -200,9 +256,11 @@ const depthOf = (vm) => {
  * server sent, so the overlay can't make a page hydrate differently.
  *
  * @param {object} vue - The application's Vue constructor.
- * @returns {{ parts: () => object[], onChange: (fn: Function) => Function }}
- *   `parts` lists what is on the page, in its order, and `onChange` calls
- *   back when that may have changed, until the function it returns is called.
+ * @returns {{ parts: () => object[], inSlots: (part: object) => object[], onChange: (fn: Function) => Function }}
+ *   `parts` lists what is on the page, in its order. `inSlots` lists what is
+ *   in the slots of the file that drew a part, each with the `slots` it is
+ *   known to be in. `onChange` calls back when any
+ *   of it may have changed, until the function it returns is called.
  */
 export const createInspector = (vue) => {
   const mounted = new Set()
@@ -225,25 +283,54 @@ export const createInspector = (vue) => {
     },
   })
 
+  /** Each part of the page, with its component. */
+  const found = () => {
+    const all = [...mounted].filter(
+      ({ $el }) =>
+        $el && $el.nodeType === 1 && $el.isConnected && !$el.closest(OWN)
+    )
+    // A file that draws a Druxt module is that module's, not another part.
+    const drawing = new Set(all.map(({ $refs }) => ($refs || {}).component))
+    return (
+      all
+        .filter((vm) => KINDS[vm.$options.name] || !drawing.has(vm))
+        .map((vm) => ({
+          part: { depth: depthOf(vm), el: vm.$el, ...describe(vm) },
+          vm,
+        }))
+        // As a reader comes to them: each after what it is in.
+        .sort(({ part: a }, { part: b }) => {
+          if (a.el === b.el) return a.depth - b.depth
+          const { DOCUMENT_POSITION_FOLLOWING: after } = Node
+          return a.el.compareDocumentPosition(b.el) & after ? -1 : 1
+        })
+    )
+  }
+
   return {
-    parts() {
-      const all = [...mounted].filter(
-        ({ $el }) =>
-          $el && $el.nodeType === 1 && $el.isConnected && !$el.closest(OWN)
-      )
-      // A file that draws a Druxt module is that module's, not another part.
-      const drawing = new Set(all.map(({ $refs }) => ($refs || {}).component))
-      return (
-        all
-          .filter((vm) => KINDS[vm.$options.name] || !drawing.has(vm))
-          .map((vm) => ({ depth: depthOf(vm), el: vm.$el, ...describe(vm) }))
-          // As a reader comes to them: each after what it is in.
-          .sort((a, b) => {
-            if (a.el === b.el) return a.depth - b.depth
-            const { DOCUMENT_POSITION_FOLLOWING: after } = Node
-            return a.el.compareDocumentPosition(b.el) & after ? -1 : 1
-          })
-      )
+    parts: () => found().map(({ part }) => part),
+
+    inSlots(part) {
+      const all = found()
+      // A file with no part of the page named is the first that it drew.
+      const host =
+        all.find((one) => isSame(one.part, part)) ||
+        all.find((one) => one.part.file === part.file)
+      if (!host) return []
+      const drawer = (host.vm.$refs || {}).component || host.vm
+      const given = []
+      for (const one of all) {
+        if (one === host || !isWithin(one.vm, drawer)) continue
+        const outermost = givenAround(one.vm, drawer)
+        if (!outermost) continue
+        if (given.some(({ vm }) => isWithin(one.vm, vm))) continue
+        const slots = slotsOf(outermost, drawer)
+        given.push({ ...one, part: { ...one.part, slots } })
+      }
+      return visible(
+        given.map((one) => one.part),
+        boxOf
+      ).map((one) => one.part)
     },
     onChange(fn) {
       listeners.add(fn)
