@@ -55,11 +55,11 @@
     </div>
     <p v-else class="druxt-example-panel__note">
       <template v-if="part.slotOf">
-        {{ tools.t('slotDrawing', { name: titleOf({ file: part.slotOf }) }) }}
+        {{ tools.t('slotDrawing', { name: titleOf(part.slotOf) }) }}
         <button
           class="druxt-example-link"
           type="button"
-          @click="enter({ depth: part.depth, el: part.el, file: part.slotOf })"
+          @click="enter(part.slotOf)"
         >
           {{ tools.t('showCode') }}
         </button>

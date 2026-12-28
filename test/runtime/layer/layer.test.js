@@ -476,27 +476,23 @@ describe('Code', () => {
   })
 
   test('goes to the file whose own template draws the part', async () => {
+    const slotOf = {
+      depth: 2,
+      el: place(),
+      file: 'components/EntityForm.vue',
+    }
     const part = partAt(place(), {
       file: '',
       name: 'DruxtEntityForm',
       options: [],
-      slotOf: 'components/EntityForm.vue',
+      slotOf,
     })
     const { wrapper } = await show(part)
     const note = wrapper.find('.druxt-example-panel__note')
     expect(note.text()).toContain('EntityForm.vue draws this in its own')
     expect(note.text()).not.toContain('names it tried')
     await button(note, 'Show the code').trigger('click')
-    expect(wrapper.emitted('show')).toEqual([
-      [
-        {
-          depth: part.depth,
-          el: part.el,
-          file: 'components/EntityForm.vue',
-          from: part,
-        },
-      ],
-    ])
+    expect(wrapper.emitted('show')).toEqual([[{ ...slotOf, from: part }]])
   })
 
   test('is on the side away from its part, and leaves it to be seen on a phone', async () => {

@@ -86,31 +86,6 @@ describe('describe', () => {
     ).toMatchObject({ drawn: '', options: [], file: '' })
   })
 
-  test('has the file whose own template draws a module', () => {
-    const file = 'components/EntityForm.vue'
-    const from = (scopedSlots, component, more) =>
-      part(
-        'DruxtEntityForm',
-        {},
-        {
-          $vnode: {
-            context: { $options: { __exampleFile: file } },
-            data: { scopedSlots },
-          },
-          component,
-          ...more,
-        }
-      ).slotOf
-    const slots = { default: () => [] }
-    expect(from(slots, { options: [] })).toBe(file)
-    expect(from({ header: () => [] }, { options: [] })).toBe('')
-    expect(from(undefined)).toBe('')
-    // With `wrapper` set, Druxt looks for a component all the same.
-    expect(from(slots, { options: ['A'] })).toBe('')
-    const drawn = { $options: { __exampleFile: 'components/A.vue' } }
-    expect(from(slots, {}, { $refs: { component: drawn } })).toBe('')
-  })
-
   test('has a page of the documentation for each Druxt module', () => {
     for (const { docs } of Object.values(KINDS)) {
       expect(docs).toMatch(/^[a-z]+$/)
@@ -175,6 +150,87 @@ describe('boxOf', () => {
         ])
       )
     ).toEqual(rect(10, 10, 50, 50))
+  })
+})
+
+describe('a module drawn in a template of the example', () => {
+  let App
+  let inspector
+  beforeEach(() => {
+    App = Vue.extend()
+    inspector = createInspector(App)
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  // Druxt's module: it draws its slot, or looks for a component by name.
+  const moduleOf = (options = [], drawn) =>
+    App.extend({
+      name: 'DruxtEntityForm',
+      data: () => ({ component: { options } }),
+      render(h) {
+        const { default: slot } = this.$scopedSlots
+        const own = drawn ? h(drawn, { ref: 'component' }) : null
+        return h('form', [own || (slot && slot({}))])
+      },
+    })
+  const page = (render, more) =>
+    App.extend({
+      __exampleFile: 'components/EntityForm.vue',
+      data: () => ({ title: 'Edit' }),
+      render,
+      ...more,
+    })
+  const found = (component) => {
+    const app = new App({ render: (h) => h('main', [h(component)]) })
+    document.body.appendChild(app.$mount().$el)
+    return inspector.parts().find(({ name }) => name === 'DruxtEntityForm')
+  }
+  const slot = (h) => ({ scopedSlots: { default: () => h('span', 'x') } })
+
+  test.each([
+    ['a slot', (h, Form) => h(Form, slot(h))],
+    ['plain children', (h, Form) => h(Form, [h('span', 'x')])],
+    ['an element around it', (h, Form) => h('div', [h(Form, slot(h))])],
+  ])('names the component that fills it: %s', (_, render) => {
+    const Form = moduleOf()
+    const part = found(page((h) => render(h, Form)))
+    expect(part.slotOf.file).toBe('components/EntityForm.vue')
+    // It is that component's own part, so its values can be read.
+    const { kinds, read } = inspector.values(part.slotOf)
+    expect(kinds).toEqual([{ kind: 'data', names: ['title'] }])
+    expect(read('data', 'title')).toBe('Edit')
+  })
+
+  test('goes to the module whose file the component is', () => {
+    const Form = moduleOf()
+    const Inner = page((h) => h('div', [h(Form, slot(h))]))
+    const Entity = App.extend({
+      name: 'DruxtEntity',
+      render: (h) => h('section', [h(Inner, { ref: 'component' })]),
+    })
+    const { slotOf } = found(Entity)
+    const entity = inspector.parts().find(({ kind }) => kind === 'entity')
+    expect(isSame(slotOf, entity)).toBe(true)
+    expect(inspector.values(slotOf).read('data', 'title')).toBe('Edit')
+  })
+
+  test('names none where Druxt looked for a component, or nothing fills it', () => {
+    const none = (Form, data = slot) =>
+      expect(found(page((h) => h(Form, data(h)))).slotOf).toBeUndefined()
+    none(moduleOf(), () => ({}))
+    document.body.innerHTML = ''
+    // With `wrapper` set, Druxt looks for a component all the same.
+    none(moduleOf(['A']))
+    document.body.innerHTML = ''
+    const file = 'components/A.vue'
+    none(moduleOf([], { __exampleFile: file, render: (h) => h('i') }))
+    document.body.innerHTML = ''
+    // A component that is not the example's has no code to show.
+    expect(
+      found(page((h) => h(moduleOf(), slot(h)), { __exampleFile: '' })).slotOf
+    ).toBeUndefined()
   })
 })
 
