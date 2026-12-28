@@ -93,6 +93,8 @@ const partAt = (el, more = {}) => ({
 const inspect = (parts) => {
   const inspector = {
     parts: () => parts,
+    inSlots: () => [],
+    values: () => null,
     stopped: jest.fn(),
     onChange: (fn) => {
       inspector.change = fn
@@ -734,6 +736,115 @@ describe('Code', () => {
     expect(tools.selected).toBeNull()
   })
 
+  describe('with the values of its component', () => {
+    const has = { title: 'One', items: ['a'], twice: 4, id: 'x' }
+    const open = async (more = {}) => {
+      serve({
+        text: '<template>\n  <h1 :id="title">{{ items }}</h1>\n</template>',
+      })
+      const inspector = inspect([])
+      const values = {
+        count: 1,
+        kinds: [
+          { kind: 'props', names: ['title', 'items'] },
+          { kind: 'attrs', names: ['id'] },
+          { kind: 'computed', names: ['twice'] },
+        ],
+        read: jest.fn((kind, name) => has[name]),
+        ...more,
+      }
+      inspector.values = jest.fn(() => values)
+      const tools = createTools({})
+      tools.show(partAt(place()))
+      const wrapper = draw(Code, tools, { propsData: { inspector } })
+      await settle()
+      const text = (find) => wrapper.find(find).text().replace(/\s+/g, ' ')
+      return { inspector, text, tools, wrapper }
+    }
+    const names = (wrapper) => wrapper.findAll('.druxt-example-source__value')
+    const card = (wrapper) => wrapper.find('.druxt-example-value')
+
+    test('shows one by its name in the code', async () => {
+      const { text, wrapper } = await open()
+      expect(names(wrapper).wrappers.map((one) => one.text())).toEqual([
+        'title',
+        'items',
+      ])
+      jest.useFakeTimers('modern')
+      const [title, items] = names(wrapper).wrappers
+      await title.trigger('mouseenter')
+      expect(text('.druxt-example-value')).toBe('titleProps"One"')
+      expect(card(wrapper).element.style.top).toBe('4px')
+      // The pointer can go on to it, and from one name to the next.
+      await title.trigger('mouseleave')
+      await card(wrapper).trigger('mouseenter')
+      jest.advanceTimersByTime(900)
+      await Vue.nextTick()
+      expect(card(wrapper).exists()).toBe(true)
+      await card(wrapper).trigger('mouseleave')
+      await items.trigger('mouseenter')
+      jest.advanceTimersByTime(900)
+      await Vue.nextTick()
+      expect(text('.druxt-example-value')).toBe('itemsProps["a"]')
+      await items.trigger('mouseleave')
+      jest.advanceTimersByTime(900)
+      await Vue.nextTick()
+      expect(card(wrapper).exists()).toBe(false)
+      jest.useRealTimers()
+      // Near the end of the window it goes above, and a tap shows it too.
+      title.element.getBoundingClientRect = () => ({
+        bottom: innerHeight - 20,
+        left: 5000,
+        top: innerHeight - 40,
+      })
+      await title.trigger('click')
+      expect(card(wrapper).element.style).toMatchObject({
+        bottom: '44px',
+        left: `${innerWidth - 348}px`,
+        top: '',
+      })
+    })
+
+    test('puts it away with Escape, and then the panel', async () => {
+      const { tools, wrapper } = await open()
+      const source = wrapper.find('.druxt-example-source')
+      await names(wrapper).at(0).trigger('click')
+      await source.trigger('keydown', { key: 'a' })
+      expect(card(wrapper).exists()).toBe(true)
+      await source.trigger('keydown', { key: 'Escape' })
+      expect(card(wrapper).exists()).toBe(false)
+      expect(tools.selected).not.toBeNull()
+      await names(wrapper).at(0).trigger('click')
+      await source.trigger('scroll')
+      expect(card(wrapper).exists()).toBe(false)
+      await source.trigger('keydown', { key: 'Escape' })
+      expect(tools.selected).toBeNull()
+    })
+
+    test('lists them all, as they are now', async () => {
+      const { inspector, text, tools, wrapper } = await open({ count: 3 })
+      expect(tabs(wrapper)).toEqual(['Code', 'Values'])
+      await button(wrapper, 'Values').trigger('click')
+      expect(text('.druxt-example-values')).toBe(
+        'The first of 3 on this page Props "title": "One""items": [ 1 item' +
+          'Attributes "id": "x"Computed "twice": 4'
+      )
+      has.twice = 6
+      inspector.change()
+      await settle()
+      expect(text('.druxt-example-values')).toContain('"twice": 6')
+      // Whoever goes from part to part to compare them stays in it.
+      tools.show(partAt(place()))
+      await settle()
+      expect(wrapper.find('[aria-selected="true"]').text()).toBe('Values')
+      inspector.values.mockReturnValue(null)
+      tools.show(partAt(place()))
+      await settle()
+      expect(tabs(wrapper)).toEqual([])
+      expect(wrapper.find('.druxt-example-source').exists()).toBe(true)
+    })
+  })
+
   test('has in a named slot what is known to be in it', async () => {
     serve({
       text: `<div>
@@ -940,6 +1051,7 @@ describe('Raw', () => {
 
   test('says what it asked and how it went, with the answer as a tree', async () => {
     const attributes = {
+      empty: '',
       title: 'x'.repeat(99),
       count: 3,
       sticky: true,
@@ -961,6 +1073,7 @@ describe('Raw', () => {
       'http://localhost/jsonapi/node/page?include=uid'
     )
     expect(text()).toContain(`"${'x'.repeat(88)}…" 99 characters`)
+    expect(text()).toContain('"empty": ""')
     expect(text()).toContain('"sticky": true')
     expect(text()).toContain('"included": []')
     expect(text()).toContain('"meta": {}')

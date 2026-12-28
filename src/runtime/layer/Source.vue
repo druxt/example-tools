@@ -2,6 +2,14 @@
 import { foldsOf, highlightLines, lineOf } from '../highlight.js'
 import { filesFor, importsOf } from '../imports.js'
 import { drawTokens } from '../tokens.js'
+import { namedLines } from '../values.js'
+import DruxtExampleJson from './Json.vue'
+import { KINDS } from './kinds.js'
+
+// The room a value has under its name, or else it goes above.
+const ROOM = 280
+// How long the pointer has to go from a name to its value.
+const WAIT = 200
 
 /** A part by its file, as a template would name it, or else by its module. */
 const nameOf = ({ file, name }) =>
@@ -45,13 +53,20 @@ export default {
     label: { type: String, required: true },
     /** The parts of the page that are in the file's slots. */
     rendered: { type: Array, default: () => [] },
+    /** What the file's component has, from an inspector's `values`. */
+    values: { type: Object, default: null },
     /** Gives one of the tools' words. */
     t: { type: Function, required: true },
   },
 
   // The first line of each element that is folded.
   // And of the slots that are open.
-  data: () => ({ folded: [], slots: [] }),
+  data: () => ({
+    folded: [],
+    slots: [],
+    /** The value that shows, and where. */
+    shown: null,
+  }),
 
   computed: {
     lines: ({ file, source }) =>
@@ -59,12 +74,25 @@ export default {
     folds: ({ lines }) => foldsOf(lines),
     imports: ({ lines }) => importsOf(lines),
     marked: ({ line, lines }) => lineOf(lines, line),
+    /** Each name the component has, with its kind. */
+    kinds: ({ values }) =>
+      new Map(
+        ((values || {}).kinds || [])
+          .filter(({ kind }) => kind !== 'attrs')
+          .flatMap(({ kind, names }) => names.map((name) => [name, kind]))
+      ),
+    /** The lines, with the names in them that are the component's. */
+    named: ({ file, kinds, lines }) =>
+      Object.freeze(
+        namedLines(lines, /\.vue$/.test(file) ? [...kinds.keys()] : [])
+      ),
   },
 
   watch: {
     source() {
       this.folded = []
       this.slots = []
+      this.shown = null
     },
     marked() {
       this.$nextTick(this.go)
@@ -75,7 +103,40 @@ export default {
     this.go()
   },
 
+  beforeDestroy() {
+    clearTimeout(this.timer)
+  },
+
   methods: {
+    /** Shows a value by its name in the code, as it is now. */
+    tell(name, el) {
+      clearTimeout(this.timer)
+      const kind = this.kinds.get(name)
+      const { bottom, left, top } = el.getBoundingClientRect()
+      const isBelow = innerHeight - bottom > ROOM || top < ROOM
+      this.shown = Object.freeze({
+        kind,
+        name,
+        value: this.values.read(kind, name),
+        // Clear of the window's right side, whichever way the panel is.
+        left: Math.max(8, Math.min(left, innerWidth - 348)),
+        ...(isBelow ? { top: bottom + 4 } : { bottom: innerHeight - top + 4 }),
+      })
+    },
+
+    /** Puts it away, unless the pointer goes on to it. */
+    leave() {
+      clearTimeout(this.timer)
+      this.timer = setTimeout(() => (this.shown = null), WAIT)
+    },
+
+    /** Escape closes the value first, and then the panel. */
+    dismiss(event) {
+      if (event.key !== 'Escape' || !this.shown) return
+      event.stopPropagation()
+      this.shown = null
+    },
+
     toggle(line, list = 'folded') {
       this[list] = this[list].includes(line)
         ? this[list].filter((one) => one !== line)
@@ -149,9 +210,24 @@ export default {
       })
     // The name of a slot whose element folds, which has the arrow.
     const draw = (tokens, slot, slotLink) =>
-      tokens.map((token) => {
+      tokens.map(({ name, token }) => {
         const drawn = drawTokens(h, [token])
         if (token === slot) return slotLink(drawn)
+        if (name) {
+          return h(
+            'span',
+            {
+              class: 'druxt-example-source__value',
+              on: {
+                click: ({ currentTarget }) => this.tell(name, currentTarget),
+                mouseenter: ({ currentTarget }) =>
+                  this.tell(name, currentTarget),
+                mouseleave: this.leave,
+              },
+            },
+            drawn
+          )
+        }
         const files = this.imports.has(token)
           ? filesFor(token[1], this.file)
           : []
@@ -159,15 +235,15 @@ export default {
         return link(drawn, () => this.$emit('follow', files))
       })
     const line = (index) => {
-      let tokens = this.lines[index]
+      let tokens = this.named[index]
       // An open slot has a tag of its own to end it.
       const { end: closing, isClosed } = ends.get(index) || {}
       if (isClosed) {
-        const at = tokens.indexOf(closing)
+        const at = tokens.findIndex(({ token }) => token === closing)
         const before = tokens.slice(0, at)
         // A space before it goes too, and not the one that a line starts with.
-        if (at > 1 && !before[at - 1][1].trim()) before.pop()
-        tokens = [...before, ['mark', '>'], ...tokens.slice(at + 1)]
+        if (at > 1 && !before[at - 1].token[1].trim()) before.pop()
+        tokens = [...before, { token: ['mark', '>'] }, ...tokens.slice(at + 1)]
       }
       const end = this.folds.get(index)
       const isFolded = this.folded.includes(index)
@@ -176,10 +252,12 @@ export default {
       const slot =
         end &&
         hasSlot(index) &&
-        tokens.find(([kind, text]) => kind === 'tag' && text === 'slot')
+        this.lines[index].find(
+          ([kind, text]) => kind === 'tag' && text === 'slot'
+        )
       const drawn = tokens.length
-        ? draw(tokens, slot, (name) =>
-            link(name, toggleSlot, {
+        ? draw(tokens, slot, (word) =>
+            link(word, toggleSlot, {
               'aria-expanded': isOpen ? 'true' : 'false',
               'aria-label': this.t('inSlot'),
             })
@@ -199,7 +277,7 @@ export default {
       // Folded, it goes on with how it ends.
       const rest = isFolded && [
         h('small', ' … '),
-        ...draw(this.lines[end].filter(([, text]) => text.trim())),
+        ...draw(this.named[end].filter(({ token }) => token[1].trim())),
       ]
       return h(
         'li',
@@ -237,6 +315,31 @@ export default {
         isClosed && row('end', [indent, ...tag('</', 'slot')]),
       ]
     }
+    const value = ({ bottom, kind, left, name, top, value: now }) =>
+      h(
+        'div',
+        {
+          class: 'druxt-example-value',
+          style: Object.fromEntries(
+            Object.entries({ bottom, left, top })
+              .filter(([, at]) => at !== undefined)
+              .map(([side, at]) => [side, `${at}px`])
+          ),
+          on: {
+            mouseenter: () => clearTimeout(this.timer),
+            mouseleave: this.leave,
+          },
+        },
+        [
+          h('p', [h('code', name), h('small', this.t(KINDS[kind]))]),
+          h('div', { class: 'druxt-example-json' }, [
+            h(DruxtExampleJson, {
+              key: name,
+              props: { value: now, t: this.t },
+            }),
+          ]),
+        ]
+      )
     const seen = []
     for (let index = 0; index < this.lines.length; index++) {
       seen.push(line(index))
@@ -249,8 +352,9 @@ export default {
         class: 'druxt-example-source',
         // Reached by keyboard, as it scrolls.
         attrs: { tabindex: 0, role: 'region', 'aria-label': this.label },
+        on: { keydown: this.dismiss, scroll: () => (this.shown = null) },
       },
-      [h('ol', seen)]
+      [h('ol', seen), this.shown && value(this.shown)]
     )
   },
 }

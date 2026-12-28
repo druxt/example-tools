@@ -95,6 +95,7 @@
           :label="tools.t('sourceCode')"
           :t="tools.t"
           :rendered="rendered"
+          :values="values"
           @follow="follow"
           @show="enter"
         />
@@ -119,6 +120,29 @@
           </li>
         </ol>
       </template>
+      <div v-else-if="tab === 'values'" class="druxt-example-values">
+        <p v-if="values.count > 1">
+          {{ tools.t('firstOf', { count: values.count }) }}
+        </p>
+        <section v-for="{ kind, now } in groups" :key="kind">
+          <h3>{{ tools.t(KINDS[kind]) }}</h3>
+          <div
+            class="druxt-example-json"
+            tabindex="0"
+            role="region"
+            :aria-label="tools.t(KINDS[kind])"
+          >
+            <DruxtExampleJson
+              v-for="(value, name) in now"
+              :key="name"
+              :name="name"
+              :path="`.${kind}.${name}`"
+              :value="value"
+              :t="tools.t"
+            />
+          </div>
+        </section>
+      </div>
       <ul v-else-if="tab === 'tree'" class="druxt-example-tree">
         <li v-for="(row, index) in rows" :key="index">
           <button
@@ -186,10 +210,12 @@ import { openFile, readFile } from '../files.js'
 import { askedFor, isSame, treeOf } from '../inspector.js'
 import DruxtExampleMark from '../mark.js'
 import copies from './copies.js'
+import DruxtExampleJson from './Json.vue'
 import DruxtExamplePanel from './Panel.vue'
 import DruxtExampleRaw from './Raw.vue'
 import { isNarrow, isRight, reveal } from './reveal.js'
 import DruxtExampleSource from './Source.vue'
+import { KINDS } from './kinds.js'
 
 const WORDS = {
   router: 'showsRouter',
@@ -206,6 +232,7 @@ export default {
   name: 'DruxtExampleCode',
 
   components: {
+    DruxtExampleJson,
     DruxtExampleMark,
     DruxtExamplePanel,
     DruxtExampleRaw,
@@ -231,9 +258,13 @@ export default {
     source: '',
     tab: '',
     tree: [],
+    /** What the part's component has, and that of each kind as it is now. */
+    values: null,
+    groups: [],
   }),
 
   computed: {
+    KINDS: () => KINDS,
     tools: ({ $druxtExample }) => $druxtExample,
     // The layer takes the panel away as the part is closed.
     part: ({ tools }) => tools.selected || {},
@@ -243,9 +274,10 @@ export default {
     raw: ({ part, tools }) => askedFor(part, tools.requests),
     rows: ({ part, tree }) =>
       tree.map((row) => ({ ...row, isHere: isSame(row.part, part) })),
-    tabs: ({ part, raw, tree }) =>
+    tabs: ({ part, raw, tree, values }) =>
       [
         part.file && 'code',
+        values && values.kinds.length && 'values',
         raw && 'raw',
         (part.options || []).length && 'names',
         part.el && tree.length > 1 && 'tree',
@@ -260,6 +292,7 @@ export default {
       if (part) this.start()
     },
     async tab(name) {
+      if (name === 'values') this.read()
       if (name !== 'tree') return
       await this.$nextTick()
       const [here] = this.$refs.here || []
@@ -300,9 +333,11 @@ export default {
       const { activeElement } = document
       if (!this.$el.contains(activeElement)) this.before = activeElement
       this.look()
+      this.lookInside()
       // Whoever goes from part to part in the list stays in it.
       const isInTree = this.tab === 'tree' && this.tabs.includes('tree')
-      if (!isInTree) this.tab = this.tabs[0] || ''
+      const isInValues = this.tab === 'values' && this.tabs.includes('values')
+      if (!isInTree && !isInValues) this.tab = this.tabs[0] || ''
       Object.assign(this, {
         failed: false,
         isFolded: false,
@@ -353,13 +388,32 @@ export default {
       this.tree = this.inspector ? treeOf(this.inspector.parts()) : []
     },
 
+    /** Finds the part's component again, which can be another one now. */
+    lookInside() {
+      this.values = this.inspector && this.inspector.values(this.part)
+      if (this.tab === 'values') this.read()
+    },
+
+    /** Reads what the part's component has. Vue is to follow none of it. */
+    read() {
+      const { kinds, read } = this.values || { kinds: [] }
+      this.groups = Object.freeze(
+        kinds.map(({ kind, names }) => ({
+          kind,
+          now: Object.fromEntries(
+            names.map((name) => [name, read(kind, name)])
+          ),
+        }))
+      )
+    },
+
     /** Reads what is in the file's slots, if it has any. */
     lookInSlots() {
       if (this.inspector && /<slot\b/.test(this.source))
         this.rendered = this.inspector.inSlots(this.part)
     },
 
-    /** Reads both again, once for all that changes together. */
+    /** Reads it all again, once for all that changes together. */
     async lookSoon() {
       if (this.isDue) return
       this.isDue = true
@@ -368,6 +422,7 @@ export default {
       if (!this.turnOf) return
       this.look()
       this.lookInSlots()
+      this.lookInside()
     },
 
     turn(by) {

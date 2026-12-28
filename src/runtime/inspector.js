@@ -4,6 +4,8 @@
  * draws from this and measures nothing itself.
  */
 
+import { kindsOf, valueOf } from './values.js'
+
 /** Druxt's modules, by the name each declares, and their documentation page. */
 export const KINDS = {
   DruxtRouter: { kind: 'router', docs: 'router' },
@@ -256,10 +258,11 @@ const depthOf = (vm) => {
  * server sent, so the overlay can't make a page hydrate differently.
  *
  * @param {object} vue - The application's Vue constructor.
- * @returns {{ parts: () => object[], inSlots: (part: object) => object[], onChange: (fn: Function) => Function }}
+ * @returns {{ parts: () => object[], inSlots: (part: object) => object[], values: (part: object) => object|null, onChange: (fn: Function) => Function }}
  *   `parts` lists what is on the page, in its order. `inSlots` lists what is
  *   in the slots of the file that drew a part, each with the `slots` it is
- *   known to be in. `onChange` calls back when any
+ *   known to be in. `values` says what the component of a part's file has, and
+ *   reads each as it is asked for. `onChange` calls back when any
  *   of it may have changed, until the function it returns is called.
  */
 export const createInspector = (vue) => {
@@ -341,6 +344,17 @@ export const createInspector = (vue) => {
         given.map((one) => one.part),
         boxOf
       ).map((one) => one.part)
+    },
+    values(part) {
+      const all = drawnBy(found(), part)
+      if (!all.length) return null
+      const [host] = all
+      const vm = (host.vm.$refs || {}).component || host.vm
+      return {
+        count: all.length,
+        kinds: kindsOf(vm),
+        read: (kind, name) => valueOf(vm, kind, name),
+      }
     },
     onChange(fn) {
       listeners.add(fn)

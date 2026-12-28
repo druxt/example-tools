@@ -1,4 +1,6 @@
 <script>
+import { Word } from '../values.js'
+
 // How much of a long text a line of the tree has.
 const LONG = 88
 // What is open to start with: the first thing Drupal sent, and its fields.
@@ -12,7 +14,8 @@ const DruxtExampleJson = {
   name: 'DruxtExampleJson',
 
   props: {
-    value: { type: [Array, Boolean, Number, Object, String], default: null },
+    // String is first, as Vue has '' as true for one that Boolean is.
+    value: { type: [String, Array, Boolean, Number, Object], default: null },
     /** Its key, in an object. */
     name: { type: String, default: null },
     /** Where it is, from the root, as `.data.0`. */
@@ -37,6 +40,9 @@ const DruxtExampleJson = {
     const line = (...content) =>
       h('div', { class: 'druxt-example-json__line' }, content)
 
+    if (value instanceof Word) {
+      return line(...key, span('keyword', value.text), comma)
+    }
     if (value === null || typeof value !== 'object') {
       const long = typeof value === 'string' && value.length > LONG
       const kind = { number: 'number', string: 'string' }[typeof value]

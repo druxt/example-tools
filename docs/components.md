@@ -13,6 +13,11 @@ click chooses it and opens the code panel, on the other side of the window:
 - **Code** is the file that drew the part. The arrow beside a line folds the element
   that starts there. An import of another of the site's files opens that file.
   A `<slot>` opens to the parts it renders on this page, and each goes to its own code
+  A name with a dotted line under it is one of the component's own: point at it, or
+  tap it, for its value as it is now
+- **Values** is all that the component has: its props, its data and what it computes.
+  They follow the page as it changes. Where the page has the file more than once and no
+  part is chosen, they are the first one's
 - **Raw JSON:API** is what Drupal answers for it
 - **Names tried** is the names Druxt looked for, in order, and the one it used
 - **Page** is every part of the page, each under the one it is in. Choosing one goes

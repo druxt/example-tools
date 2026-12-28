@@ -196,7 +196,10 @@ describe('createInspector', () => {
       data: () => ({ type: 'node--page', uuid: 'a' }),
       render: (h) =>
         h('main', [
-          h(Page, { ref: 'component' }, [h(Picker), h(Frame, [h(Word)])]),
+          h(Page, { attrs: { of: 'page' }, ref: 'component' }, [
+            h(Picker),
+            h(Frame, [h(Word)]),
+          ]),
         ]),
     })
     const app = new App({ render: (h) => h(Entity) })
@@ -220,6 +223,15 @@ describe('createInspector', () => {
     ])
     expect(inside({ depth, el, file: 'components/Gone.vue' })).toEqual([])
     expect(inside(named('Card'))).toEqual([])
+    // What the component of a part's file has, and how many there are.
+    const has = (one) => {
+      const { count, kinds, read } = inspector.values(one) || {}
+      const [{ kind, names: [name] = [] } = {}] = kinds || []
+      return [count, name && read(kind, name)]
+    }
+    expect(has(named('DruxtEntity'))).toEqual([1, 'page'])
+    expect(has({ file: 'components/Word.vue' })).toEqual([2, undefined])
+    expect(has({ file: 'components/Gone.vue' })).toEqual([undefined, undefined])
     expect(inside({ file: 'components/Gone.vue' })).toEqual([])
     Element.prototype.getBoundingClientRect = getBoundingClientRect
     app.$destroy()
