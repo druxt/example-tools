@@ -1,6 +1,6 @@
 # The components
 
-![A panel with the code of the breadcrumb, which has an outline on the page and a label with its name](https://raw.githubusercontent.com/druxt/example-tools/1.0.x/.github/screenshots/components.webp)
+![An outline marks the ingredients on the page, and a panel shows the Vue file that draws them, with the value of one of its names](https://raw.githubusercontent.com/druxt/example-tools/1.0.x/.github/screenshots/components.webp)
 
 The Components button marks the corners of each part of the page that Druxt drew.
 That is each Druxt module, and each file in `components/druxt/`. A component
@@ -12,7 +12,7 @@ click chooses it and opens the code panel, on the other side of the window:
 
 - **Code** is the file that drew the part. The arrow beside a line folds the element
   that starts there. An import of another of the site's files opens that file.
-  A `<slot>` opens to the parts it renders on this page, and each goes to its own code
+  A `<slot>` opens to the parts it renders on this page, and each goes to its own code.
   A name with a dotted line under it is one of the component's own: point at it, or
   tap it, for its value as it is now. By keyboard, Tab goes to one of the names, the
   arrow keys to the others, and Enter opens the value. Escape closes it, and then the
@@ -24,6 +24,8 @@ click chooses it and opens the code panel, on the other side of the window:
 - **Names tried** is the names Druxt looked for, in order, and the one it used
 - **Page** is every part of the page, each under the one it is in. Choosing one goes
   to it, and the list stays open
+
+![The Values tab, with the title of an article in the entity that the component was given](https://raw.githubusercontent.com/druxt/example-tools/1.0.x/.github/screenshots/values.webp)
 
 The arrow at the top folds the panel down to its name and its buttons. It does so by
 itself once **Open in the editor** has the file open, so the page can be seen.

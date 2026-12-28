@@ -1,5 +1,7 @@
 # The notes
 
+![A note on a recipe, with Raw JSON:API open. It shows the address of the request, its status, and the answer as a tree](https://raw.githubusercontent.com/druxt/example-tools/1.0.x/.github/screenshots/notes.webp)
+
 ```vue
 <DruxtExampleNote
   match="/jsonapi/node/recipe"

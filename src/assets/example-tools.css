@@ -1247,8 +1247,7 @@
 }
 [data-druxt-example='layer'] .druxt-example-values h3 {
   margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 700;
+  font: 700 13px/1.5 var(--druxt-example-font);
 }
 .druxt-example-values section + section {
   margin-top: 16px;

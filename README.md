@@ -16,15 +16,21 @@
 [![Known Vulnerabilities](https://snyk.io/test/github/druxt/example-tools/badge.svg?targetFile=package.json)](https://snyk.io/test/github/druxt/example-tools?targetFile=package.json)
 [![Discord](https://img.shields.io/discord/753866667590680587?label=discord&logo=discord&logoColor=white)](https://discord.druxtjs.org)
 
-The parts that the Druxt examples share. A bar names the example, and opens
-"Try it", a list of small changes to make. Notes explain the pages, and show what
-Drupal answers. "Components" shows which file draws each part of a page, with its
-code. The scripts that start an example on a recorded Drupal are here too.
+The parts that the Druxt examples share. They explain a site as you use it, down to
+the file that draws each part. An example sets its own name, colours, words and steps.
 
-An example sets its own name, colours, words and steps, and can put a control of
-its own in the bar.
+![The Umami example with Components on. An outline marks the ingredients on the page, and a panel shows the Vue file that draws them, with the value of one of its names](https://raw.githubusercontent.com/druxt/example-tools/1.0.x/.github/screenshots/components.webp)
 
-![The LocalGov example with Components on: corners mark the breadcrumb, and a panel shows the Vue file that draws it](https://raw.githubusercontent.com/druxt/example-tools/1.0.x/.github/screenshots/components.webp)
+## What it has
+
+|                                                  |                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| [The bar](docs/bar.md)                           | Names the example, and has a menu of the others                    |
+| [Try it](docs/try-it.md)                         | Small changes to make, each with the line to swap                  |
+| [The notes](docs/notes.md)                       | Explain a part of a page, and show what Drupal answers             |
+| [The components](docs/components.md)             | Which file draws each part of a page, with its code and its values |
+| [Words, colours and themes](docs/customising.md) | Other words, other languages, the colours, and markup of your own  |
+| [The start-up scripts](docs/start-scripts.md)    | `npm run dev` on a recorded Drupal                                 |
 
 ## What it works with
 
@@ -43,12 +49,7 @@ The components this package brings don't work on Druxt 0.24 and older.
 npm install --save-exact @druxt/example-tools@next
 ```
 
-The `next` tag starts with the first alpha. Until then, install a development
-build:
-
-```sh
-npm install --save-exact @druxt/example-tools@dev
-```
+`@dev` has the newest build of `1.0.x`, for trying a change before it is released.
 
 ```js
 // nuxt.config.js
@@ -102,17 +103,6 @@ address too, as the badge in the terminal shows that address.
 `druxtExample: false` gives the site alone. The components stay, and draw
 nothing, so an example's pages can keep them. The files that the options name are
 not loaded.
-
-## Documentation
-
-|                                                  |                                                                              |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| [The bar](docs/bar.md)                           | The menu of examples, a control of the example's own, and headers that stick |
-| [Try it](docs/try-it.md)                         | The list of small changes to make, and every field of a step                 |
-| [The notes](docs/notes.md)                       | Notes on a page, with the raw JSON:API and the request log                   |
-| [The components](docs/components.md)             | What drew each part of a page, with its code                                 |
-| [Words, colours and themes](docs/customising.md) | Other words, other languages, the colours, and markup of your own            |
-| [The start-up scripts](docs/start-scripts.md)    | `npm run dev` on a recorded Drupal                                           |
 
 ## Contributing
 
