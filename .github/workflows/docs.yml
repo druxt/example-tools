@@ -72,6 +72,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The dollar signs are GraphQL's variables, not the shell's.
+          # shellcheck disable=SC2016
           url=$(gh api graphql -f query='
             query($owner: String!, $name: String!) {
               repository(owner: $owner, name: $name) {
