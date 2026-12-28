@@ -94,10 +94,19 @@ describe('describe', () => {
         {},
         {
           component: { is, options: ['A', 'B'] },
-          $refs: { component: { $options: { __packageFile: file } } },
+          $refs: {
+            component: {
+              $options: { __packageFile: file, __packageCode: '/a.txt' },
+            },
+          },
         }
       )
-    expect(drawnWith('B')).toMatchObject({ drawn: 'B', file, wrapper: '' })
+    expect(drawnWith('B')).toMatchObject({
+      drawn: 'B',
+      file,
+      codeAt: '/a.txt',
+      wrapper: '',
+    })
     // Druxt's own wrapper draws nothing of its own.
     expect(drawnWith('DruxtWrapper')).toMatchObject({ drawn: '', file: '' })
   })

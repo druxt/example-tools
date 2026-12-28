@@ -11,11 +11,12 @@ const address = ({ base }, path) => `${withoutEndSlash(base)}/${path}`
  *
  * @param {object} tools - The tools object.
  * @param {string} file - The file, from the application's directory.
+ * @param {string} [at] - The address of its text, for a file of a package.
  * @returns {Promise<string>} Its text. It rejects when the site has no copy.
  */
-export const readFile = async (tools, file) => {
+export const readFile = async (tools, file, at = '') => {
   if (!tools.code) throw new Error('The example does not show its code.')
-  const response = await fetch(address(tools, `${SOURCE}/${file}`))
+  const response = await fetch(at || address(tools, `${SOURCE}/${file}`))
   // A static host can answer for a file it lacks with a page of its own.
   const { ok, headers } = response
   if (!ok || /html/.test(headers.get('content-type') || '')) {

@@ -477,9 +477,14 @@ describe('Code', () => {
 
   test('shows the component of a package that drew the part, and whose it is', async () => {
     const file = 'node_modules/@druxt-contrib/canvas/dist/components/Page.vue'
-    const own = { drawn: 'B', file, options: ['A', 'B'] }
+    const codeAt = '/_nuxt/druxt-example/abc.txt'
+    const own = { codeAt, drawn: 'B', file, options: ['A', 'B'] }
+    serve({ text: "<script>\nimport A from './A.vue'\n</script>" })
     const { wrapper } = await show(partAt(place(), own), { canOpen: true })
-    expect(global.fetch.mock.calls[0][0]).toBe(`/_example/source/${file}`)
+    expect(global.fetch.mock.calls).toEqual([[codeAt]])
+    // What it imports is not a file the site can show.
+    expect(wrapper.find('.druxt-example-source').text()).toContain('./A.vue')
+    expect(wrapper.find('.druxt-example-source__link').exists()).toBe(false)
     expect(wrapper.find('.druxt-example-source').exists()).toBe(true)
     const note = wrapper.find('.druxt-example-panel__note')
     expect(note.text()).toContain('B is from the @druxt-contrib/canvas package')

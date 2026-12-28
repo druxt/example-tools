@@ -184,7 +184,7 @@ describe('@druxt/example-tools module', () => {
 
   test('names the file of each component that a Druxt package has', () => {
     const [, { include, loader, options }] = install().rules
-    expect(options).toEqual({ packages: true })
+    expect(options).toEqual({ packages: true, code: true })
     expect(loader).toBe(require.resolve('../loader'))
     const at = (path) => include(`/site/node_modules/${path}`)
     expect(at('druxt-menu/dist/components/DruxtMenu.vue')).toBe(true)

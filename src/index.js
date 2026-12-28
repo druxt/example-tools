@@ -167,12 +167,13 @@ const DruxtExampleModule = function (moduleOptions = {}) {
       options: { root: site.srcDir },
     })
     // And each that a Druxt package has, which can draw a part of the page.
+    // The build has a copy of its code.
     config.module.rules.push({
       test: /\.vue$/,
       include: (path) => !!packageOf(inPackages(path.split(sep).join('/'))),
       enforce: 'post',
       loader: resolve(__dirname, '../loader.js'),
-      options: { packages: true },
+      options: { packages: true, code: !!options.code },
     })
   })
 

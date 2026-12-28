@@ -21,6 +21,15 @@ describe('readFile', () => {
     ])
   })
 
+  test('reads a file of a package from the address the build gave it', async () => {
+    global.fetch = jest.fn(async () => answer('<template />'))
+    const file = 'node_modules/druxt-menu/dist/DruxtMenu.vue'
+    const at = '/_nuxt/druxt-example/abc.txt'
+    const tools = { base: '/umami', code: true }
+    expect(await readFile(tools, file, at)).toBe('<template />')
+    expect(global.fetch.mock.calls).toEqual([[at]])
+  })
+
   test('rejects when the site has no copy, or shows no code', async () => {
     const read = (code = true) => readFile({ base: '/', code }, 'a.vue')
     global.fetch = jest.fn(async () => answer('', { ok: false }))

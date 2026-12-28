@@ -35,8 +35,8 @@ itself once **Open in the editor** has the file open, so the page can be seen.
 
 The site serves the text at `/_example/source/`. That is any `.vue`, `.js`, `.mjs`,
 `.ts`, `.json` or style file in the site's source folder, even one that isn't in the
-repository. It has no dotfile. From `node_modules` it has the `.vue` files of Druxt's own
-packages and `@druxt-contrib`'s, and nothing else. Keep a file with a
+repository. It has no dotfile. It has nothing from `node_modules`. The code
+of a component that a Druxt package has is among the build's own files. Keep a file with a
 secret in it out of that folder, or set `code: false`, which serves none of it, shows no
 values and leaves the links.
 

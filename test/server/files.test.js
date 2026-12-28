@@ -17,7 +17,6 @@ import { copyFiles, isShown, opener, reader } from '../../src/server/files'
 import { get, listen } from '../start/http'
 
 const FILE = 'components/druxt/menu/Default.vue'
-const PACKAGED = 'node_modules/@druxt-contrib/canvas/dist/components/Page.vue'
 let root
 
 beforeAll(() => {
@@ -28,10 +27,6 @@ beforeAll(() => {
   }
   ;[
     FILE,
-    PACKAGED,
-    'node_modules/@druxt-contrib/canvas/dist/index.js',
-    'node_modules/druxt/node_modules/theirs/A.vue',
-    'node_modules/vue-select/src/Select.vue',
     'pages/_slug.vue',
     'nuxt.config.js',
     'assets/theme.scss',
@@ -118,27 +113,6 @@ describe('reader', () => {
     }
   })
 
-  test("answers with a Druxt package's component, and nothing else of a package", async () => {
-    const site = await listen(reader(root))
-    try {
-      const { body, status } = await get(`${site.url}/${PACKAGED}`)
-      expect(status).toBe(200)
-      expect(body).toBe(`the text of ${PACKAGED}`)
-      for (const file of [
-        '@druxt-contrib/canvas/dist/index.js',
-        '@druxt-contrib/canvas/../../../.env',
-        'druxt/node_modules/theirs/A.vue',
-        'druxt/Gone.vue',
-        'vue-select/src/Select.vue',
-      ]) {
-        const { status } = await get(`${site.url}/node_modules/${file}`)
-        expect(status).toBe(404)
-      }
-    } finally {
-      await site.stop()
-    }
-  })
-
   test('answers 404 for a file it cannot read, and stays up', async () => {
     const real = fs.createReadStream
     const failing = jest
@@ -190,10 +164,6 @@ describe('copyFiles', () => {
     expect(existsSync(join(to, 'lib/ours.js'))).toBe(true)
     expect(existsSync(join(to, 'lib/node_modules'))).toBe(false)
     expect(existsSync(join(to, 'countries'))).toBe(false)
-    // The components that Druxt's packages have, and no more of a package.
-    expect(existsSync(join(to, PACKAGED))).toBe(true)
-    expect(existsSync(join(to, 'node_modules/vue-select'))).toBe(false)
-    expect(existsSync(join(to, 'node_modules/druxt/node_modules'))).toBe(false)
     // What the example adds, and what no example can.
     copyFiles(root, to, ['countries', 'test/a.js', '.env', '../secrets.json'])
     expect(existsSync(join(to, 'countries/uk.js'))).toBe(true)

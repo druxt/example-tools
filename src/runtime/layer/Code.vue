@@ -389,7 +389,7 @@ export default {
       // What is asked for one part is not for the next, the same one again
       // included.
       const turn = (this.turnOf = {})
-      const { el, file } = this.part
+      const { codeAt, el, file } = this.part
       const { activeElement } = document
       if (!this.$el.contains(activeElement)) this.before = activeElement
       this.look()
@@ -411,7 +411,7 @@ export default {
       if (el && (isNarrow() || isInTree)) reveal(el)
       if (!isInTree) this.$refs.panel.focus()
       if (!file) return
-      const source = await readFile(this.tools, file).catch(() => null)
+      const source = await readFile(this.tools, file, codeAt).catch(() => null)
       if (turn !== this.turnOf) return
       this.source = source || ''
       this.missing = source === null

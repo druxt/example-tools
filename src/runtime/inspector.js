@@ -104,7 +104,7 @@ export const describe = (vm) => {
   const drawn = is === 'DruxtWrapper' ? '' : is
   const { component } = vm.$refs || {}
   const drawing = fileOf(component)
-  const packaged = drawn && ((component || {}).$options || {}).__packageFile
+  const packaged = (drawn && !drawing && (component || {}).$options) || {}
   return {
     kind: meta.kind,
     druxt: true,
@@ -115,7 +115,9 @@ export const describe = (vm) => {
     drawn,
     // The names it looked for.
     options,
-    file: drawing || packaged || '',
+    file: drawing || packaged.__packageFile || '',
+    // Where the build put a package's file, which is not among the example's.
+    codeAt: packaged.__packageCode || '',
     docs: meta.docs,
     asks: addresses(vm, meta.kind),
     quiet: meta.kind === 'field' || QUIET.test(vm.type || ''),
