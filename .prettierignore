@@ -10,6 +10,9 @@ example/drupal/
 # Lodash templates are not JavaScript until Nuxt renders them.
 templates/
 
+docs-site/.docs-content/
+docs-site/static/
+
 .vale/
 package-lock.json
 

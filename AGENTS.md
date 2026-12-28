@@ -57,6 +57,8 @@ and OpenCode. Where a tool has no MCP support, use
 | `src/start/`          | What an example's `npm run dev` runs. Plain Node, copied to `dist/`  |
 | `templates/`          | The Nuxt plugin, which Nuxt fills in                                 |
 | `loader.js`           | The webpack loader that gives a component the name of its file       |
+| `docs/`               | The documentation, a page for each part                              |
+| `docs-site/`          | The site that draws the README and `docs/` for GitHub Pages          |
 | `test/`               | Unit tests, in the layout of `src/`                                  |
 | `test/e2e/`           | Playwright, on the example. `npm test` doesn't run it                |
 | `example/`            | A Drupal 11 on SQLite, and a Nuxt application that loads the package |

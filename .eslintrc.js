@@ -28,7 +28,7 @@ module.exports = {
     },
     {
       // Nuxt names a page by its path, and the first one is `index`.
-      files: ['example/nuxt/pages/**/*.vue'],
+      files: ['{docs-site,example/nuxt}/pages/**/*.vue'],
       rules: { 'vue/multi-word-component-names': 'off' },
     },
   ],
