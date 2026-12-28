@@ -94,7 +94,9 @@ export const TEXT = {
     slotDrawing:
       '{name} draws this in its own template, so Druxt looked for no component.',
     inside: 'Inside {name}',
-    inSlot: 'What this slot renders here',
+    slotShows: 'Shows {count} components',
+    slotShowsOne: 'Shows 1 component',
+    slotEmpty: 'Empty on this page',
     backTo: 'Back to {name}',
     openOnGitHub: 'Open on GitHub',
     partDocs: '{name} docs',

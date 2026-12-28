@@ -95,6 +95,7 @@ const inspect = (parts) => {
   const inspector = {
     parts: () => parts,
     inSlots: () => [],
+    isSlotEmpty: () => false,
     values: () => null,
     stopped: jest.fn(),
     onChange: (fn) => {
@@ -698,7 +699,7 @@ describe('Code', () => {
     tools.show(part)
     const wrapper = draw(Code, tools, { propsData: { inspector } })
     await settle()
-    const slot = () => button(wrapper, 'What this slot renders here')
+    const slot = () => button(wrapper, 'Shows 2 components')
     expect(slot().attributes('aria-expanded')).toBe('false')
     await slot().trigger('click')
     expect(slot().attributes('aria-expanded')).toBe('true')
@@ -724,6 +725,11 @@ describe('Code', () => {
     await slot().trigger('click')
     expect(wrapper.find('.is-rendered').exists()).toBe(false)
     expect(wrapper.findAll('li').at(1).text()).toBe('<slot />')
+    // A pointer opens it by its name, or by the arrow beside its number.
+    await wrapper.find('.druxt-example-source__link').trigger('click')
+    expect(slot().attributes('aria-expanded')).toBe('true')
+    await wrapper.findAll('.druxt-example-source__fold').at(1).trigger('click')
+    expect(slot().attributes('aria-expanded')).toBe('false')
   })
 
   test('opens a slot by its name, where its own text folds', async () => {
@@ -736,12 +742,10 @@ describe('Code', () => {
     await settle()
     const lines = () =>
       wrapper.findAll('li').wrappers.map((one) => one.element.textContent)
-    const [first, second] = wrapper
-      .findAll('button')
-      .wrappers.filter(
-        (one) => one.attributes('aria-label') === 'What this slot renders here'
-      )
-    expect(second.text()).toBe('slot')
+    const [first, second] = wrapper.findAll(
+      '.druxt-example-source__slot'
+    ).wrappers
+    expect(first.attributes('aria-label')).toBe('Shows 1 component')
     await second.trigger('click')
     expect(second.attributes('aria-expanded')).toBe('true')
     expect(lines()).toEqual([
@@ -767,14 +771,14 @@ describe('Code', () => {
     const wrapper = draw(Code, tools, { propsData: { inspector } })
     await settle()
     expect(tabs(wrapper)).not.toContain('Page')
-    expect(button(wrapper, 'What this slot renders here')).toBeUndefined()
+    expect(button(wrapper, 'Shows 1 component')).toBeUndefined()
     parts.push(card)
     inspector.change()
     inspector.change()
     await settle()
     expect(inspector.inSlots).toHaveBeenCalledTimes(2)
     expect(tabs(wrapper)).toContain('Page')
-    expect(button(wrapper, 'What this slot renders here')).toBeDefined()
+    expect(button(wrapper, 'Shows 1 component')).toBeDefined()
     inspector.change()
     wrapper.destroy()
     await settle()
@@ -1100,9 +1104,7 @@ describe('Code', () => {
     tools.show(partAt(place()))
     const wrapper = draw(Code, tools, { propsData: { inspector } })
     await settle()
-    const slots = wrapper
-      .findAll('.druxt-example-source__fold')
-      .filter((one) => /slot/.test(one.attributes('aria-label')))
+    const slots = wrapper.findAll('.druxt-example-source__slot')
     expect(slots).toHaveLength(3)
     const opened = []
     for (const slot of slots.wrappers) {
@@ -1128,6 +1130,38 @@ describe('Code', () => {
       '    <main></main>',
       '  </slot>',
     ])
+  })
+
+  test('says which slots are empty, and only where that is known', async () => {
+    serve({
+      text: `<slot name="pager" />
+<slot name="text" />
+<slot :name="other" />
+<slot name="pager">None</slot>
+<slot
+  name="pager"
+/>
+<slot />`,
+    })
+    const inspector = inspect([])
+    inspector.isSlotEmpty = jest.fn((part, name) => name === 'pager')
+    const tools = createTools({})
+    tools.show(partAt(place()))
+    const wrapper = draw(Code, tools, { propsData: { inspector } })
+    await settle()
+    const empty = wrapper.findAll('.druxt-example-source__empty').wrappers
+    expect(empty.map((one) => one.attributes('aria-label'))).toEqual([
+      'Empty on this page',
+      'Empty on this page',
+    ])
+    // Beside its tag, or where a tag of more than one line ends.
+    const lines = wrapper.findAll('li').wrappers
+    expect(
+      lines.flatMap((one, at) =>
+        one.find('.druxt-example-source__empty').exists() ? [at + 1] : []
+      )
+    ).toEqual([1, 7])
+    expect(wrapper.find('.druxt-example-source__slot').exists()).toBe(false)
   })
 
   test('folds an element of the code, and opens it again', async () => {

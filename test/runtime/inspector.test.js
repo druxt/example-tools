@@ -420,6 +420,54 @@ describe('createInspector', () => {
     app.$destroy()
   })
 
+  test('knows a slot that puts nothing on the page from one that may', () => {
+    const App = Vue.extend()
+    const inspector = createInspector(App)
+    const Nothing = App.extend({ render: (h) => h() })
+    const Bare = App.extend({ render: (h) => h('div', [h('p')]) })
+    const Word = App.extend({ render: (h) => h('div', 'Next') })
+    const names = 'comment unmet space bare word text tag picture data gone odd'
+    const View = App.extend({
+      __exampleFile: 'components/View.vue',
+      render(h) {
+        const slots = names
+          .split(' ')
+          .filter((name) => !/gone|odd/.test(name))
+          .map((name) => this.$scopedSlots[name]({}))
+        return h('section', slots)
+      },
+    })
+    const app = new App({
+      render: (h) =>
+        h(View, {
+          scopedSlots: {
+            comment: () => [h(Nothing)],
+            // Two parts, each with a condition that isn't met.
+            unmet: () => [h(), h()],
+            space: () => [' ', null],
+            bare: () => [h(Bare, { props: { a: 1 }, key: 'bare' })],
+            word: () => [h(Bare, { key: 'bare' }), h(Word)],
+            text: () => ['Next'],
+            tag: () => [h('a')],
+            picture: () => [h('img')],
+            data: () => [' ', h(Word, { key: 'data' })],
+            // It is not on the page, so nothing is known of it.
+            gone: () => [h(Nothing, { key: 'gone' })],
+            odd: ({ item }) => [item.title],
+          },
+        }),
+    })
+    document.body.appendChild(app.$mount().$el)
+    const isEmpty = (name, file = 'components/View.vue') =>
+      inspector.isSlotEmpty({ file }, name)
+    // jsdom gives each element no size, as an empty one has.
+    expect([...names.split(' '), 'unfilled'].filter((n) => isEmpty(n))).toEqual(
+      ['comment', 'unmet', 'space', 'bare', 'unfilled']
+    )
+    expect(isEmpty('unfilled', 'components/Gone.vue')).toBe(false)
+    app.$destroy()
+  })
+
   test('lists the parts on the page, and says when they change', async () => {
     const App = Vue.extend()
     const inspector = createInspector(App)

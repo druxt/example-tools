@@ -274,6 +274,29 @@ const slotsOf = ({ $vnode }, { $scopedSlots }) => {
   })
 }
 
+/** The component that was drawn for a node, wherever it is in another. */
+const drawnFor = (node, { $children }) => {
+  for (const vm of $children) {
+    const one = isSameNode(vm.$vnode, node) ? vm : drawnFor(node, vm)
+    if (one) return one
+  }
+  return null
+}
+
+/**
+ * Whether nodes put nothing on the page. One whose component isn't found can
+ * have something, so it counts as if it does.
+ */
+const isNothing = (nodes, drawer) =>
+  [nodes].flat(Infinity).every((node) => {
+    if (!node || node.isComment) return true
+    if (!node.componentOptions) return !node.tag && !`${node.text}`.trim()
+    const { $el } = drawnFor(node, drawer) || {}
+    if (!$el || $el.nodeType === 8) return !!$el
+    const { height, width } = boxOf($el)
+    return !$el.textContent.trim() && !(height && width)
+  })
+
 const depthOf = (vm) => {
   let depth = 0
   for (let up = vm.$parent; up; up = up.$parent) depth++
@@ -285,11 +308,12 @@ const depthOf = (vm) => {
  * server sent, so the overlay can't make a page hydrate differently.
  *
  * @param {object} vue - The application's Vue constructor.
- * @returns {{ parts: () => object[], inSlots: (part: object) => object[], values: (part: object) => object|null, onChange: (fn: Function) => Function }}
+ * @returns {{ parts: () => object[], inSlots: (part: object) => object[], isSlotEmpty: (part: object, name: string) => boolean, values: (part: object) => object|null, onChange: (fn: Function) => Function }}
  *   `parts` lists what is on the page, in its order. `inSlots` lists what is
  *   in the slots of the file that drew a part, each with the `slots` it is
- *   known to be in. `values` says what the component of a part's file has, and
- *   reads each as it is asked for. `onChange` calls back when any
+ *   known to be in. `isSlotEmpty` says that a slot puts nothing on the page,
+ *   and only where that is known. `values` says what the component of a part's
+ *   file has, and reads each as it is asked for. `onChange` calls back when any
  *   of it may have changed, until the function it returns is called.
  */
 export const createInspector = (vue) => {
@@ -383,6 +407,21 @@ export const createInspector = (vue) => {
         boxOf
       ).map((one) => one.part)
     },
+
+    isSlotEmpty(part, name) {
+      const [host] = drawnBy(found(), part)
+      if (!host) return false
+      const drawer = drawerOf(host.vm)
+      const slot = drawer.$scopedSlots[name]
+      if (!slot) return true
+      try {
+        return isNothing(slot({}), drawer)
+      } catch (e) {
+        // It needs something that only its component can give it.
+        return false
+      }
+    },
+
     values(part) {
       const all = drawnBy(found(), part)
       if (!all.length) return null
