@@ -205,9 +205,10 @@ export const lineOf = (lines, text) => {
       .map(([, found]) => found)
       .join('')
       .includes(text)
-  const isCode = (tokens) =>
-    tokens.some(([kind, found]) => kind !== 'comment' && found.trim())
-  const inCode = lines.findIndex((one) => isCode(one) && has(one))
+  // A comment's own words can't match, and the code around it stays apart.
+  const code = (tokens) =>
+    tokens.map(([kind, found]) => [kind, kind === 'comment' ? '\n' : found])
+  const inCode = lines.findIndex((one) => has(code(one)))
   return inCode < 0 ? lines.findIndex(has) : inCode
 }
 

@@ -102,7 +102,7 @@ export default {
             /^\/?>$/.test(text) &&
             (line > index || at > after)
         )
-        if (end) return { line, isClosed: end[1] === '/>' }
+        if (end) return { line, end, isClosed: end[1] === '/>' }
       }
       return { line: index }
     },
@@ -114,12 +114,12 @@ export default {
   },
 
   render(h) {
-    const link = (drawn, click) =>
+    const link = (drawn, click, attrs) =>
       h(
         'button',
         {
           class: 'druxt-example-source__link',
-          attrs: { type: 'button' },
+          attrs: { type: 'button', ...attrs },
           on: { click },
         },
         drawn
@@ -127,8 +127,8 @@ export default {
     // The slots that are open, by the line their tag ends on.
     const ends = new Map(
       this.slots.map((index) => {
-        const { isClosed, line } = this.tagEnd(index)
-        return [line, { index, isClosed }]
+        const { end, isClosed, line } = this.tagEnd(index)
+        return [line, { end, index, isClosed }]
       })
     )
     const hasSlot = (index) =>
@@ -147,9 +147,11 @@ export default {
         },
         on: { click },
       })
-    const draw = (tokens) =>
+    // The name of a slot whose element folds, which has the arrow.
+    const draw = (tokens, slot, slotLink) =>
       tokens.map((token) => {
         const drawn = drawTokens(h, [token])
+        if (token === slot) return slotLink(drawn)
         const files = this.imports.has(token)
           ? filesFor(token[1], this.file)
           : []
@@ -159,8 +161,9 @@ export default {
     const line = (index) => {
       let tokens = this.lines[index]
       // An open slot has a tag of its own to end it.
-      if ((ends.get(index) || {}).isClosed) {
-        const at = tokens.map(([, text]) => text).lastIndexOf('/>')
+      const { end: closing, isClosed } = ends.get(index) || {}
+      if (isClosed) {
+        const at = tokens.indexOf(closing)
         const before = tokens.slice(0, at)
         // A space before it goes too, and not the one that a line starts with.
         if (at > 1 && !before[at - 1][1].trim()) before.pop()
@@ -168,8 +171,20 @@ export default {
       }
       const end = this.folds.get(index)
       const isFolded = this.folded.includes(index)
-      const drawn = tokens.length ? draw(tokens) : [' ']
       const isOpen = this.slots.includes(index)
+      const toggleSlot = () => this.toggle(index, 'slots')
+      const slot =
+        end &&
+        hasSlot(index) &&
+        tokens.find(([kind, text]) => kind === 'tag' && text === 'slot')
+      const drawn = tokens.length
+        ? draw(tokens, slot, (name) =>
+            link(name, toggleSlot, {
+              'aria-expanded': isOpen ? 'true' : 'false',
+              'aria-label': this.t('inSlot'),
+            })
+          )
+        : [' ']
       const buttons = [
         end &&
           arrow(
@@ -177,10 +192,9 @@ export default {
             this.t('fold', { from: index + 1, to: end + 1 }),
             () => this.toggle(index)
           ),
-        // One with a text of its own for when it is empty has the fold there.
-        !end &&
-          hasSlot(index) &&
-          arrow(isOpen, this.t('inSlot'), () => this.toggle(index, 'slots')),
+        // One with a text of its own for when it is empty folds there, and
+        // its name opens it.
+        !end && hasSlot(index) && arrow(isOpen, this.t('inSlot'), toggleSlot),
       ]
       // Folded, it goes on with how it ends.
       const rest = isFolded && [

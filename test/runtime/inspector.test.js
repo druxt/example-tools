@@ -212,6 +212,13 @@ describe('createInspector', () => {
       'Card',
       'Frame',
     ])
+    // A file that the page's own one imports, which has the page's slot in it.
+    const { depth, el } = named('DruxtEntity')
+    expect(inside({ depth, el, file: 'components/Frame.vue' })).toEqual([
+      'Card',
+      'Frame',
+    ])
+    expect(inside({ depth, el, file: 'components/Gone.vue' })).toEqual([])
     expect(inside(named('Card'))).toEqual([])
     expect(inside({ file: 'components/Gone.vue' })).toEqual([])
     Element.prototype.getBoundingClientRect = getBoundingClientRect

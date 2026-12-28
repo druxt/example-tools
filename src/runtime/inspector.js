@@ -307,15 +307,25 @@ export const createInspector = (vue) => {
     )
   }
 
+  /**
+   * What a part's file drew: the part itself, or for a file that the part's
+   * own one imports, what is in it. For a file alone, all that it drew.
+   */
+  const drawnBy = (all, { depth, el, file }) => {
+    const named = all.find(({ part }) => isSame(part, { depth, el }))
+    if (named && named.part.file === file) return [named]
+    return all.filter(
+      ({ part, vm }) =>
+        file && part.file === file && (!named || isWithin(vm, named.vm))
+    )
+  }
+
   return {
     parts: () => found().map(({ part }) => part),
 
     inSlots(part) {
       const all = found()
-      // A file with no part of the page named is the first that it drew.
-      const host =
-        all.find((one) => isSame(one.part, part)) ||
-        all.find((one) => one.part.file === part.file)
+      const [host] = drawnBy(all, part)
       if (!host) return []
       const drawer = (host.vm.$refs || {}).component || host.vm
       const given = []

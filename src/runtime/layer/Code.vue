@@ -268,16 +268,15 @@ export default {
   },
 
   mounted() {
-    if (this.inspector)
-      this.stop = this.inspector.onChange(() => {
-        if (this.tab === 'tree') this.look()
-      })
+    if (this.inspector) this.stop = this.inspector.onChange(this.lookSoon)
     this.start()
   },
 
   // Back to what opened it, or where that has gone, to the bar.
   beforeDestroy() {
     if (this.stop) this.stop()
+    // What it still waits for is for nobody.
+    this.turnOf = null
     const seen = (el) => el && el.isConnected && el !== document.body
     const back = seen(this.before)
       ? this.before
@@ -317,17 +316,11 @@ export default {
       if (el && (isNarrow() || isInTree)) reveal(el)
       if (!isInTree) this.$refs.panel.focus()
       if (!file) return
-      let source = ''
-      try {
-        source = await readFile(this.tools, file)
-      } catch (e) {
-        // Said below.
-      }
+      const source = await readFile(this.tools, file).catch(() => null)
       if (turn !== this.turnOf) return
-      this.source = source
-      if (this.inspector && /<slot\b/.test(source))
-        this.rendered = this.inspector.inSlots(this.part)
-      this.missing = !source
+      this.source = source || ''
+      this.missing = source === null
+      this.lookInSlots()
     },
 
     /**
@@ -338,7 +331,10 @@ export default {
       const { part, tools, turnOf } = this
       this.lost = false
       for (const file of files) {
-        const isThere = await readFile(tools, file).catch(() => '')
+        const isThere = await readFile(tools, file).then(
+          () => true,
+          () => false
+        )
         if (turnOf !== this.turnOf) return
         if (!isThere) continue
         const { depth, el } = part
@@ -355,6 +351,23 @@ export default {
     /** Reads the page's parts again. */
     look() {
       this.tree = this.inspector ? treeOf(this.inspector.parts()) : []
+    },
+
+    /** Reads what is in the file's slots, if it has any. */
+    lookInSlots() {
+      if (this.inspector && /<slot\b/.test(this.source))
+        this.rendered = this.inspector.inSlots(this.part)
+    },
+
+    /** Reads both again, once for all that changes together. */
+    async lookSoon() {
+      if (this.isDue) return
+      this.isDue = true
+      await this.$nextTick()
+      this.isDue = false
+      if (!this.turnOf) return
+      this.look()
+      this.lookInSlots()
     },
 
     turn(by) {

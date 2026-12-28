@@ -203,6 +203,8 @@ describe('lineOf', () => {
     expect(at(text, '<h3>{{ text }}</h3>')).toBe(4)
     expect(at(text, '<b>')).toBe(4)
     expect(at(text, 'Swap')).toBe(1)
+    // In a comment beside code, and then in the code.
+    expect(at('<p>a</p> <!-- <h3> -->\n<h3>b</h3>', '<h3>')).toBe(1)
     expect(at(text, 'gone')).toBe(-1)
     expect(at(text, '')).toBe(-1)
   })

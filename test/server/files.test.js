@@ -244,6 +244,7 @@ describe('opener', () => {
 
   test.each([
     ['code', 'the text', ['-g', `${FILE}:1`]],
+    ['Code.exe', 'the text', ['-g', `${FILE}:1`]],
     ['/usr/bin/cursor -n', 'the text', ['-n', '-g', `${FILE}:1`]],
     // The file has no such line, or the editor has another way to say it.
     ['code', 'gone', [FILE]],

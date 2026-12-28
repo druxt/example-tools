@@ -645,6 +645,95 @@ describe('Code', () => {
     expect(wrapper.findAll('li').at(1).text()).toBe('<slot />')
   })
 
+  test('opens a slot by its name, where its own text folds', async () => {
+    serve({ text: '<slot /> <Card />\n<slot>\n  Nothing here\n</slot>\n' })
+    const inspector = inspect([])
+    inspector.inSlots = () => [partAt(place(), { file: 'components/A.vue' })]
+    const tools = createTools({})
+    tools.show(partAt(place()))
+    const wrapper = draw(Code, tools, { propsData: { inspector } })
+    await settle()
+    const lines = () =>
+      wrapper.findAll('li').wrappers.map((one) => one.element.textContent)
+    const [first, second] = wrapper
+      .findAll('button')
+      .wrappers.filter(
+        (one) => one.attributes('aria-label') === 'What this slot renders here'
+      )
+    expect(second.text()).toBe('slot')
+    await second.trigger('click')
+    expect(second.attributes('aria-expanded')).toBe('true')
+    expect(lines()).toEqual([
+      '<slot /> <Card />',
+      '<slot>',
+      '  <A></A>',
+      '  Nothing here',
+      '</slot>',
+    ])
+    // Its own tag opens, and not the one after it.
+    await first.trigger('click')
+    expect(lines()[0]).toBe('<slot> <Card />')
+  })
+
+  test('follows the page as it changes, and stops as it closes', async () => {
+    serve({ text: '<slot />' })
+    const parts = [partAt(place())]
+    const inspector = inspect(parts)
+    const card = partAt(place(), { file: 'components/Card.vue' })
+    inspector.inSlots = jest.fn(() => parts.slice(1))
+    const tools = createTools({})
+    tools.show(parts[0])
+    const wrapper = draw(Code, tools, { propsData: { inspector } })
+    await settle()
+    expect(tabs(wrapper)).not.toContain('Page')
+    expect(button(wrapper, 'What this slot renders here')).toBeUndefined()
+    parts.push(card)
+    inspector.change()
+    inspector.change()
+    await settle()
+    expect(inspector.inSlots).toHaveBeenCalledTimes(2)
+    expect(tabs(wrapper)).toContain('Page')
+    expect(button(wrapper, 'What this slot renders here')).toBeDefined()
+    inspector.change()
+    wrapper.destroy()
+    await settle()
+    expect(inspector.inSlots).toHaveBeenCalledTimes(2)
+  })
+
+  test('goes to an import that is empty, and to none once closed', async () => {
+    let isReady
+    const site = { 'a.js': "import './b'", 'b.js': '', 'b.vue': '<p />' }
+    global.fetch = jest.fn(async (url) => {
+      const text = site[url.replace('/_example/source/', '')]
+      if (text === '') await new Promise((resolve) => (isReady = resolve))
+      return {
+        ok: text !== undefined,
+        headers: { get: () => 'text/plain' },
+        text: async () => text,
+      }
+    })
+    const { tools, wrapper } = await show('a.js')
+    const follow = async (then) => {
+      await wrapper.find('.druxt-example-source__link').trigger('click')
+      await settle()
+      then()
+      isReady()
+      await settle()
+    }
+    await follow(() => {})
+    isReady()
+    await settle()
+    expect(tools.selected.file).toBe('b.js')
+    expect(wrapper.text()).not.toContain('does not have the file')
+    tools.show('a.js')
+    await settle()
+    await follow(() => {
+      tools.close()
+      wrapper.destroy()
+    })
+    expect(tools.selected).toBeNull()
+  })
+
   test('has in a named slot what is known to be in it', async () => {
     serve({
       text: `<div>

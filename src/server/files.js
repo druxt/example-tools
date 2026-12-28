@@ -145,7 +145,7 @@ const words = (command) =>
 // VS Code, and the editors made from it, go to a line with -g. StackBlitz's
 // `code` does too.
 const GOES =
-  /^(?:.*[\\/])?(?:code|code-insiders|codium|cursor|windsurf)(?:\.cmd)?$/
+  /^(?:.*[\\/])?(?:code|code-insiders|codium|cursor|windsurf)(?:\.(?:cmd|exe))?$/i
 
 /** An editor's arguments for a file, and for the line that has a text. */
 const argsFor = (command, root, file, text) => {
