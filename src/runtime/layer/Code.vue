@@ -258,9 +258,8 @@ export default {
     source: '',
     tab: '',
     tree: [],
-    /** What the part's component has, and that of each kind as it is now. */
+    /** What the part's component has. */
     values: null,
-    groups: [],
   }),
 
   computed: {
@@ -282,6 +281,19 @@ export default {
         (part.options || []).length && 'names',
         part.el && tree.length > 1 && 'tree',
       ].filter(Boolean),
+    // Vue follows what this reads, so it is new when any of it changes, and
+    // only while it shows.
+    groups: ({ tab, values }) =>
+      Object.freeze(
+        (tab === 'values' && values ? values.kinds : []).map(
+          ({ kind, names }) => ({
+            kind,
+            now: Object.fromEntries(
+              names.map((name) => [name, values.read(kind, name)])
+            ),
+          })
+        )
+      ),
     hasLinks: ({ part, tools }) =>
       !!(tools.link(part.file) || (tools.canOpen && part.file) || part.docs),
   },
@@ -292,7 +304,6 @@ export default {
       if (part) this.start()
     },
     async tab(name) {
-      if (name === 'values') this.read()
       if (name !== 'tree') return
       await this.$nextTick()
       const [here] = this.$refs.here || []
@@ -388,23 +399,15 @@ export default {
       this.tree = this.inspector ? treeOf(this.inspector.parts()) : []
     },
 
-    /** Finds the part's component again, which can be another one now. */
+    /**
+     * Finds the part's component again, which can have gone, with the tab that
+     * was open.
+     */
     lookInside() {
-      this.values = this.inspector && this.inspector.values(this.part)
-      if (this.tab === 'values') this.read()
-    },
-
-    /** Reads what the part's component has. Vue is to follow none of it. */
-    read() {
-      const { kinds, read } = this.values || { kinds: [] }
-      this.groups = Object.freeze(
-        kinds.map(({ kind, names }) => ({
-          kind,
-          now: Object.fromEntries(
-            names.map((name) => [name, read(kind, name)])
-          ),
-        }))
-      )
+      const { inspector, part, tools } = this
+      // A site that doesn't show its code doesn't show what is in it either.
+      this.values = tools.code && inspector ? inspector.values(part) : null
+      if (!this.tabs.includes(this.tab)) this.tab = this.tabs[0] || ''
     },
 
     /** Reads what is in the file's slots, if it has any. */
@@ -420,9 +423,14 @@ export default {
       await this.$nextTick()
       this.isDue = false
       if (!this.turnOf) return
+      const hadFocus = this.$el.contains(document.activeElement)
       this.look()
       this.lookInSlots()
       this.lookInside()
+      await this.$nextTick()
+      // What had the keyboard can have gone, and Escape is to work still.
+      if (!hadFocus || !this.turnOf) return
+      if (document.activeElement === document.body) this.$refs.panel.focus()
     },
 
     turn(by) {

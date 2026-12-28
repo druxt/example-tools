@@ -212,8 +212,8 @@ export const lineOf = (lines, text) => {
   return inCode < 0 ? lines.findIndex(has) : inCode
 }
 
-// The elements that have no closing tag.
-const VOID =
+/** The elements that have no closing tag. */
+export const VOID =
   /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/
 
 /**

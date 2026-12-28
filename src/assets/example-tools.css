@@ -869,9 +869,15 @@
 .druxt-example-source__value:hover {
   background: #2c3f52;
 }
+[data-druxt-example='layer'] .druxt-example-source__value:focus-visible {
+  outline: 2px solid #7cc5f1;
+  outline-offset: 1px;
+}
 [data-druxt-example='layer'] .druxt-example-value {
   position: fixed;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   width: max-content;
   max-width: min(340px, calc(100vw - 16px));
@@ -884,6 +890,7 @@
 }
 [data-druxt-example='layer'] .druxt-example-value p {
   display: flex;
+  flex: none;
   justify-content: space-between;
   gap: 24px;
   margin: 0;

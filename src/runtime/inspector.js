@@ -191,6 +191,16 @@ export const boxOf = (el) => {
   }
 }
 
+/**
+ * The component of a part's own file. A Druxt module has the one that draws it
+ * in a ref, and any other component can use that name for something else.
+ */
+const drawerOf = (vm) => {
+  const { component } = vm.$refs || {}
+  const isDrawn = !!KINDS[vm.$options.name] && !!component
+  return isDrawn && component.$options ? component : vm
+}
+
 /** Whether a component is another one, or somewhere below it. */
 const isWithin = (vm, outer) => {
   for (let up = vm; up; up = up.$parent) if (up === outer) return true
@@ -312,10 +322,12 @@ export const createInspector = (vue) => {
 
   /**
    * What a part's file drew: the part itself, or for a file that the part's
-   * own one imports, what is in it. For a file alone, all that it drew.
+   * own one imports, what is in it. For a file alone, all that it drew. A part
+   * that has gone from the page drew nothing, even with another of its file.
    */
   const drawnBy = (all, { depth, el, file }) => {
     const named = all.find(({ part }) => isSame(part, { depth, el }))
+    if (el && !named) return []
     if (named && named.part.file === file) return [named]
     return all.filter(
       ({ part, vm }) =>
@@ -330,7 +342,7 @@ export const createInspector = (vue) => {
       const all = found()
       const [host] = drawnBy(all, part)
       if (!host) return []
-      const drawer = (host.vm.$refs || {}).component || host.vm
+      const drawer = drawerOf(host.vm)
       const given = []
       for (const one of all) {
         if (one === host || !isWithin(one.vm, drawer)) continue
@@ -349,7 +361,7 @@ export const createInspector = (vue) => {
       const all = drawnBy(found(), part)
       if (!all.length) return null
       const [host] = all
-      const vm = (host.vm.$refs || {}).component || host.vm
+      const vm = drawerOf(host.vm)
       return {
         count: all.length,
         kinds: kindsOf(vm),

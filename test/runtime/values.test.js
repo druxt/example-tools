@@ -43,12 +43,44 @@ describe('plain', () => {
     expect(JSON.stringify(plain(deep)).length).toBeLessThan(150)
     const long = plain(Array.from({ length: 9000 }, () => ({})))
     expect(long.length).toBeLessThan(9000)
-    const broken = {
+  })
+})
+
+describe('plain, of an object with more than values', () => {
+  test('runs no getter of its own', () => {
+    const run = jest.fn(() => 1)
+    const own = Object.freeze({
+      // eslint-disable-next-line accessor-pairs
+      set none(value) {},
       get it() {
-        throw new Error('No')
+        return run()
       },
-    }
+    })
+    expect(plain({ own })).toEqual({
+      own: { it: new Word('…'), none: new Word('…') },
+    })
+    expect(run).not.toHaveBeenCalled()
+    // Vue's own are how it follows a value.
+    const followed = Vue.observable({ a: { b: [1] } })
+    expect(plain(followed)).toEqual({ a: { b: [1] } })
+    // One that Vue follows is run by Vue, and can fail.
+    let isBroken = false
+    const broken = Vue.observable({
+      get it() {
+        if (isBroken) throw new Error('No')
+        return 1
+      },
+      set it(value) {},
+    })
+    isBroken = true
     expect(plain(broken)).toEqual({ it: new Word('…') })
+  })
+
+  test('keeps a field that has the name of the prototype', () => {
+    const value = JSON.parse('{"__proto__":{"title":"One"}}')
+    expect(Object.entries(plain(value))).toEqual([
+      ['__proto__', { title: 'One' }],
+    ])
   })
 })
 
@@ -120,6 +152,96 @@ describe('namedLines', () => {
     expect(found(file, ['item', 'items', 'row', 'index'])).toEqual([
       '3 items',
       '4 items',
+    ])
+  })
+
+  /** The names in one line of a template. */
+  const inLine = (line, names = ['title', 'items']) =>
+    found(`<template>\n${line}\n</template>`, names).map((one) => one.slice(2))
+
+  test('leaves the names a function gives itself, and only in it', () => {
+    const none = [
+      'items.map(title => title)',
+      'items.map((title, index) => { go(title); go(title) })',
+      'items.map(({ id: title = 1 }) => title)',
+      'items.map(function (title) { return title })',
+      'items.map(function each([title]) { return title })',
+    ]
+    for (const code of none) {
+      expect(inLine(`<p>{{ ${code} }}</p>`)).toEqual(['items'])
+      expect(inLine(`<p :a="${code}" />`)).toEqual(['items'])
+    }
+    const all = ['items', 'title']
+    expect(inLine('{{ items.map(title => title, title) }}')).toEqual(all)
+    expect(inLine('{{ items.map((title) => title) + title }}')).toEqual(all)
+    expect(inLine('{{ items.map((title) => { go() }, title) }}')).toEqual(all)
+    expect(inLine('<p @click="title => title; title" />')).toEqual(['title'])
+    // What a parameter has when nothing is given is the component's.
+    expect(inLine('{{ items.map((a = title, [b] = [title]) => a) }}')).toEqual([
+      ...all,
+      'title',
+    ])
+    // Code that isn't whole ends too.
+    expect(inLine('{{ => title }} {{ function }}')).toEqual(['title'])
+    expect(inLine('{{ items.map((a) => }} {{ title }}')).toEqual(all)
+  })
+
+  test('leaves a name of an element’s only in that element', () => {
+    const line = (text) => inLine(text).join(' ')
+    expect(
+      line('<p>{{ title }}</p><i v-for="title in items">{{ title }}</i>')
+    ).toBe('title items')
+    expect(
+      line('<i :key="title" v-for="title of items" /><b :a="title" />')
+    ).toBe('items title')
+    // It has more of the names in it, and an element that is never closed.
+    expect(
+      line(
+        '<i v-for="title in items"><br><p><b>{{ title }}</b></i>{{ title }}</u>'
+      )
+    ).toBe('items title')
+    expect(line('<img v-for="title in items">{{ title }}')).toBe('items title')
+  })
+
+  test('takes from a slot’s names only those that it gives', () => {
+    const line = (text) => inLine(text).join(' ')
+    expect(
+      line(
+        '<Row #default="{ title: name = items }"><i :a="title">{{ name }}</i></Row>'
+      )
+    ).toBe('items title')
+    // The element that has them is outside, except in the older way.
+    expect(line('<Row v-slot="{ title }" :a="title">{{ title }}</Row>')).toBe(
+      'title'
+    )
+    expect(line('<i slot-scope="{ title }" :a="title">{{ title }}</i>')).toBe(
+      ''
+    )
+    expect(line('<Row v-slot><i>{{ title }}</i></Row>')).toBe('title')
+  })
+
+  test('finds data in the object that `data` returns, and no other', () => {
+    const inData = (data) =>
+      found(`<script>\nexport default {\n${data}\n}\n</script>`, [
+        'title',
+        'extra',
+      ]).map((one) => one.slice(2))
+    expect(
+      inData(
+        "data() { const extra = { title: 'local' }; return { title: 'page', extra } }"
+      )
+    ).toEqual(['title', 'extra'])
+    expect(
+      inData('data() { init(); return Object.assign({ title: 1 }) }')
+    ).toEqual(['title'])
+    expect(
+      inData('data: () => { const a = () => { return { title } }; return a() }')
+    ).toEqual([])
+    expect(inData('data: () => ({ title: 1, a: { extra: 1 } })')).toEqual([
+      'title',
+    ])
+    expect(inData('data: function () { return { ...{ title } } }')).toEqual([
+      'title',
     ])
   })
 

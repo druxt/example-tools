@@ -737,8 +737,9 @@ describe('Code', () => {
   })
 
   describe('with the values of its component', () => {
-    const has = { title: 'One', items: ['a'], twice: 4, id: 'x' }
-    const open = async (more = {}) => {
+    let has
+    const open = async ({ code, ...more } = {}) => {
+      has = Vue.observable({ title: 'One', items: ['a'], twice: 4, id: 'x' })
       serve({
         text: '<template>\n  <h1 :id="title">{{ items }}</h1>\n</template>',
       })
@@ -753,8 +754,8 @@ describe('Code', () => {
         read: jest.fn((kind, name) => has[name]),
         ...more,
       }
-      inspector.values = jest.fn(() => values)
-      const tools = createTools({})
+      inspector.values = jest.fn(() => ({ ...values }))
+      const tools = createTools({ code })
       tools.show(partAt(place()))
       const wrapper = draw(Code, tools, { propsData: { inspector } })
       await settle()
@@ -774,7 +775,7 @@ describe('Code', () => {
       const [title, items] = names(wrapper).wrappers
       await title.trigger('mouseenter')
       expect(text('.druxt-example-value')).toBe('titleProps"One"')
-      expect(card(wrapper).element.style.top).toBe('4px')
+      expect(card(wrapper).element.style.top).toBe('8px')
       // The pointer can go on to it, and from one name to the next.
       await title.trigger('mouseleave')
       await card(wrapper).trigger('mouseenter')
@@ -821,6 +822,141 @@ describe('Code', () => {
       expect(tools.selected).toBeNull()
     })
 
+    test('follows the value that shows, until its component is gone', async () => {
+      const { inspector, text, wrapper } = await open()
+      names(wrapper)
+        .at(0)
+        .element.dispatchEvent(new MouseEvent('click', { detail: 1 }))
+      await settle()
+      // A pointer leaves the keyboard where it is.
+      expect(document.activeElement.getAttribute('aria-label')).toBe('Close')
+      has.title = 'Two'
+      await settle()
+      expect(text('.druxt-example-value')).toBe('titleProps"Two"')
+      inspector.change()
+      await settle()
+      expect(card(wrapper).exists()).toBe(true)
+      inspector.values.mockReturnValue(null)
+      inspector.change()
+      await settle()
+      expect(card(wrapper).exists()).toBe(false)
+    })
+
+    test('keeps a value inside the window', async () => {
+      const { wrapper } = await open()
+      const at = async (top, height) => {
+        window.innerHeight = height
+        const name = names(wrapper).at(0)
+        name.element.getBoundingClientRect = () => ({
+          bottom: top + 20,
+          left: 0,
+          top,
+        })
+        await name.trigger('mouseenter')
+        const { bottom, maxHeight, top: from } = card(wrapper).element.style
+        return { bottom, maxHeight, top: from }
+      }
+      const { innerHeight } = window
+      expect([
+        await at(100, 800),
+        await at(180, 400),
+        await at(250, 400),
+        // The keyboard can be on one that has scrolled away.
+        await at(500, 400),
+        await at(-60, 400),
+      ]).toEqual([
+        { bottom: '', maxHeight: '668px', top: '124px' },
+        { bottom: '', maxHeight: '188px', top: '204px' },
+        { bottom: '154px', maxHeight: '238px', top: '' },
+        { bottom: '8px', maxHeight: '384px', top: '' },
+        { bottom: '', maxHeight: '384px', top: '8px' },
+      ])
+      window.innerHeight = innerHeight
+    })
+
+    test('has the names for the keyboard, as one stop', async () => {
+      const { tools, wrapper } = await open()
+      const [title, items] = names(wrapper).wrappers
+      const stops = () =>
+        names(wrapper).wrappers.map((one) => one.attributes('tabindex'))
+      const { activeElement: close } = document
+      expect(title.attributes('role')).toBe('button')
+      expect(stops()).toEqual(['0', '-1'])
+      title.element.focus()
+      await title.trigger('keydown', { key: 'a' })
+      await title.trigger('keydown', { key: 'ArrowRight', altKey: true })
+      await title.trigger('keydown', { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(title.element)
+      await title.trigger('keydown', { key: 'ArrowRight' })
+      expect(document.activeElement).toBe(items.element)
+      expect(stops()).toEqual(['-1', '0'])
+      expect(card(wrapper).exists()).toBe(false)
+
+      // The keyboard goes to the value, to open what is in it, and back.
+      await items.trigger('keydown', { key: 'Enter' })
+      await settle()
+      const { activeElement: value } = document
+      expect(value.getAttribute('aria-label')).toBe('items')
+      expect(card(wrapper).element.contains(value)).toBe(true)
+      await wrapper.find('.druxt-example-value summary').trigger('focusin')
+      wrapper.find('.druxt-example-value summary').element.focus()
+      await settle()
+      expect(card(wrapper).exists()).toBe(true)
+      await card(wrapper).trigger('keydown', { key: 'Escape' })
+      expect(card(wrapper).exists()).toBe(false)
+      expect(document.activeElement).toBe(items.element)
+      expect(tools.selected).not.toBeNull()
+
+      // Going on from it puts it away.
+      await items.trigger('keydown', { key: ' ' })
+      await settle()
+      close.focus()
+      await settle()
+      expect(card(wrapper).exists()).toBe(false)
+      expect(document.activeElement).toBe(close)
+    })
+
+    test('has Escape close a value that the pointer shows', async () => {
+      const { tools, wrapper } = await open()
+      const { activeElement: close } = document
+      expect(close.getAttribute('aria-label')).toBe('Close')
+      const press = () =>
+        close.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            bubbles: true,
+            key: 'Escape',
+            keyCode: 27,
+          })
+        )
+      await names(wrapper).at(0).trigger('mouseenter')
+      press()
+      await settle()
+      expect(card(wrapper).exists()).toBe(false)
+      expect(tools.selected).not.toBeNull()
+      press()
+      expect(tools.selected).toBeNull()
+    })
+
+    test('goes back to the code as the component goes', async () => {
+      const { inspector, wrapper } = await open()
+      await button(wrapper, 'Values').trigger('click')
+      button(wrapper, 'Values').element.focus()
+      inspector.values.mockReturnValue(null)
+      inspector.change()
+      await settle()
+      expect(wrapper.find('.druxt-example-values').exists()).toBe(false)
+      expect(wrapper.find('.druxt-example-source').exists()).toBe(true)
+      expect(names(wrapper).length).toBe(0)
+      // The keyboard is still in the panel.
+      expect(document.activeElement.getAttribute('aria-label')).toBe('Close')
+    })
+
+    test('has none for a site that does not show its code', async () => {
+      const { wrapper } = await open({ code: false })
+      expect(tabs(wrapper)).toEqual([])
+      expect(names(wrapper).length).toBe(0)
+    })
+
     test('lists them all, as they are now', async () => {
       const { inspector, text, tools, wrapper } = await open({ count: 3 })
       expect(tabs(wrapper)).toEqual(['Code', 'Values'])
@@ -829,8 +965,8 @@ describe('Code', () => {
         'The first of 3 on this page Props "title": "One""items": [ 1 item' +
           'Attributes "id": "x"Computed "twice": 4'
       )
+      // Nothing that the page draws has it, so only Vue knows.
       has.twice = 6
-      inspector.change()
       await settle()
       expect(text('.druxt-example-values')).toContain('"twice": 6')
       // Whoever goes from part to part to compare them stays in it.

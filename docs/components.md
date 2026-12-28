@@ -14,10 +14,12 @@ click chooses it and opens the code panel, on the other side of the window:
   that starts there. An import of another of the site's files opens that file.
   A `<slot>` opens to the parts it renders on this page, and each goes to its own code
   A name with a dotted line under it is one of the component's own: point at it, or
-  tap it, for its value as it is now
+  tap it, for its value as it is now. By keyboard, Tab goes to one of the names, the
+  arrow keys to the others, and Enter opens the value. Escape closes it, and then the
+  panel
 - **Values** is all that the component has: its props, its data and what it computes.
   They follow the page as it changes. Where the page has the file more than once and no
-  part is chosen, they are the first one's
+  part is chosen, they are the first one's. A part that has gone from the page has none
 - **Raw JSON:API** is what Drupal answers for it
 - **Names tried** is the names Druxt looked for, in order, and the one it used
 - **Page** is every part of the page, each under the one it is in. Choosing one goes
@@ -31,12 +33,24 @@ itself once **Open in the editor** has the file open, so the page can be seen.
 The site serves the text at `/_example/source/`. That is any `.vue`, `.js`, `.mjs`,
 `.ts`, `.json` or style file in the site's source folder, even one that isn't in the
 repository. It has no dotfile and nothing from `node_modules`. Keep a file with a
-secret in it out of that folder, or set `code: false`, which serves none of it and
-leaves the links.
+secret in it out of that folder, or set `code: false`, which serves none of it, shows no
+values and leaves the links.
 
 A generated site has a copy of the usual Nuxt folders there, `nuxt.config.js`, and
 each file that a JSON steps file names. For more, `code` is a list of folders and
 files, such as `code: ['countries']`.
+
+## Values that visitors can see
+
+The panel shows any visitor all the props, attributes, data and computed values of a
+component, whether the page draws them or not. Only names that start with `$` or `_`
+are left out. All of it is already in the visitor's browser, where Vue's own devtools
+can read it, so the panel hides none of it. `code: false` turns the values off, along
+with the code.
+
+To show a computed value, the panel reads it, as the devtools do. Vue then works it
+out, if nothing on the page had used it yet, and keeps the answer until something in it
+changes. A getter on any other object isn't run, and shows as `…`.
 
 ## Making room for the site's own dialog
 
