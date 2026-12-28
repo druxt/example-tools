@@ -101,10 +101,6 @@ export default {
         // GitHub, which is the only place the site can send a reader for it.
         repoUrl: 'https://github.com/druxt/example-tools',
         gitRef: '1.0.x',
-        // Where this site is published, for the sitemap and llms.txt. It has
-        // no default: a build's own environment could answer it, and that
-        // answer goes wrong the moment a custom domain is set.
-        siteUrl: 'https://druxt.github.io',
         order: ORDER,
       },
     ],

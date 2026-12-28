@@ -21,6 +21,7 @@ on:
       - docs/**
       - docs-site/**
       - icon.svg
+      - .nvmrc
       - .github/workflows/docs.yml
   pull_request:
     paths:
@@ -28,6 +29,7 @@ on:
       - docs/**
       - docs-site/**
       - icon.svg
+      - .nvmrc
       - .github/workflows/docs.yml
   workflow_dispatch:
 
