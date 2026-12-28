@@ -126,14 +126,28 @@ const endOf = (tokens, from) => {
   return at
 }
 
-/** The names a pattern gives: `name`, for `{ title: name = other }`. */
+/**
+ * The names a pattern gives: `name`, for `{ title: name = other }`. A key that
+ * is worked out, as in `{ [title]: name }`, reads its names and gives none.
+ */
 const givenBy = (tokens) => {
   const given = []
+  const open = []
+  // Where the key ends that this passes over.
+  let key = -1
   let depth = 0
   // How deep the default is that this passes over.
   let past = null
-  for (const [kind, text] of tokens) {
+  for (const [at, [kind, text]] of tokens.entries()) {
+    if (at <= key) continue
+    const isKey = text === '[' && open[open.length - 1] === '{'
+    if (isKey && /^[{,]$/.test(tokens[at - 1][1])) {
+      key = pairOf(tokens, at)
+      continue
+    }
     const by = DEPTH.get(text) || 0
+    if (by > 0) open.push(text)
+    if (by < 0) open.pop()
     if (depth + Math.min(by, 0) < past || (depth === past && text === ',')) {
       past = null
     }
@@ -231,6 +245,9 @@ const createTemplate = (names) => {
   }
 }
 
+// What starts a statement, where the one before it can have no `;`.
+const STATEMENT = /^(?:const|for|if|let|switch|throw|try|var|while)$/
+
 /** Follows a script, to say which of its names are the component's. */
 const createScript = (isValue) => {
   // The braces that are open. A component's own has `isRoot`, one in it the
@@ -245,6 +262,10 @@ const createScript = (isValue) => {
     before.push(text)
     const top = open[open.length - 1]
     const around = brace()
+    // What a `return` gives back ends with its statement.
+    if (top === around && around && (text === ';' || STATEMENT.test(text))) {
+      around.isReturned = false
+    }
     if (kind === 'mark') {
       if (text === '{') {
         const isRoot =

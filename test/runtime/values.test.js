@@ -210,6 +210,12 @@ describe('namedLines', () => {
         '<Row #default="{ title: name = items }"><i :a="title">{{ name }}</i></Row>'
       )
     ).toBe('items title')
+    // A key that is worked out reads the component's.
+    expect(
+      line(
+        '<Row #default="{ [title]: { a: [items] } }">{{ title + items }}</Row>'
+      )
+    ).toBe('title title')
     // The element that has them is outside, except in the older way.
     expect(line('<Row v-slot="{ title }" :a="title">{{ title }}</Row>')).toBe(
       'title'
@@ -231,6 +237,13 @@ describe('namedLines', () => {
         "data() { const extra = { title: 'local' }; return { title: 'page', extra } }"
       )
     ).toEqual(['title', 'extra'])
+    // One it returns early has the data too, and what comes after has not.
+    const early = (end) =>
+      inData(
+        `data() { if (a) return { title: 1 }${end} const extra = { title: 2 }${end} return { extra } }`
+      )
+    expect(early(';')).toEqual(['title', 'extra'])
+    expect(early('\n')).toEqual(['title', 'extra'])
     expect(
       inData('data() { init(); return Object.assign({ title: 1 }) }')
     ).toEqual(['title'])

@@ -10,6 +10,7 @@ import Overlay from '../../../src/runtime/layer/Overlay.vue'
 import Raw from '../../../src/runtime/layer/Raw.vue'
 import Source from '../../../src/runtime/layer/Source.vue'
 import { createTools } from '../../../src/runtime/tools'
+import { kindsOf, valueOf } from '../../../src/runtime/values'
 
 const FILE = 'components/druxt/menu/Default.vue'
 const settle = async () => {
@@ -935,6 +936,26 @@ describe('Code', () => {
       expect(tools.selected).not.toBeNull()
       press()
       expect(tools.selected).toBeNull()
+    })
+
+    test('follows data that its component does not draw', async () => {
+      const vm = new Vue({
+        data: () => ({ unused: 'One' }),
+        render: (h) => h('p'),
+      }).$mount()
+      const updated = jest.fn()
+      vm.$on('hook:updated', updated)
+      const { text, wrapper } = await open({
+        kinds: kindsOf(vm),
+        read: (kind, name) => valueOf(vm, kind, name),
+      })
+      await button(wrapper, 'Values').trigger('click')
+      expect(text('.druxt-example-values')).toContain('"unused": "One"')
+      vm.unused = 'Two'
+      await settle()
+      expect(updated).not.toHaveBeenCalled()
+      expect(text('.druxt-example-values')).toContain('"unused": "Two"')
+      vm.$destroy()
     })
 
     test('goes back to the code as the component goes', async () => {
