@@ -1,5 +1,7 @@
 # The bar
 
+![The bar of the Umami example, with the menu of the examples open under its name](https://raw.githubusercontent.com/druxt/example-tools/1.0.x/.github/screenshots/bar.webp)
+
 `DruxtExampleBar` is one row at every width, and stays at the top of the window:
 
 | Window             | In the bar                                                               |
