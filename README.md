@@ -43,7 +43,12 @@ The components this package brings don't work on Druxt 0.24 and older.
 npm install --save-exact @druxt/example-tools@next
 ```
 
-The `next` tag starts with the first alpha. Until then, use the `dev` tag.
+The `next` tag starts with the first alpha. Until then, install a development
+build:
+
+```sh
+npm install --save-exact @druxt/example-tools@dev
+```
 
 ```js
 // nuxt.config.js

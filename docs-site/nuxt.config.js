@@ -15,6 +15,10 @@ import { ORDER } from './nav'
 const repository = (process.env.GITHUB_REPOSITORY || '').split('/')[1]
 const base = repository ? `/${repository}/` : '/'
 
+// The repository's social card, which the Docs workflow asks GitHub for. A
+// build with none has no picture for a link to the site.
+const card = process.env.DOCS_OG_IMAGE
+
 export default {
   target: 'static',
   ssr: true,
@@ -53,6 +57,12 @@ export default {
     meta: [
       { charset: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      ...(card
+        ? [
+            { property: 'og:image', content: card },
+            { name: 'twitter:card', content: 'summary_large_image' },
+          ]
+        : []),
     ],
     script: [
       {

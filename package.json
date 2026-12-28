@@ -33,6 +33,7 @@
     "dist",
     "templates",
     "loader.js",
+    "docs",
     "CHANGELOG.md"
   ],
   "scripts": {
