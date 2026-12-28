@@ -687,10 +687,11 @@ describe('Code', () => {
 
   test('opens a slot to what it renders, and goes there', async () => {
     serve({ text: '<div>\n  <slot />\n  <slot-machine />\n</div>\n' })
-    const card = partAt(place(), { file: 'components/druxt/Card.vue' })
+    const slots = ['default']
+    const card = partAt(place(), { file: 'components/druxt/Card.vue', slots })
     card.el.textContent = `  Six months
       without a car: what I found out about the city`
-    const menu = partAt(place(), { file: '' })
+    const menu = partAt(place(), { file: '', slots })
     menu.el.textContent = 'Home'
     const inspector = inspect([])
     inspector.inSlots = () => [card, menu]
@@ -735,7 +736,9 @@ describe('Code', () => {
   test('opens a slot by its name, where its own text folds', async () => {
     serve({ text: '<slot /> <Card />\n<slot>\n  Nothing here\n</slot>\n' })
     const inspector = inspect([])
-    inspector.inSlots = () => [partAt(place(), { file: 'components/A.vue' })]
+    inspector.inSlots = () => [
+      partAt(place(), { file: 'components/A.vue', slots: ['default'] }),
+    ]
     const tools = createTools({})
     tools.show(partAt(place()))
     const wrapper = draw(Code, tools, { propsData: { inspector } })
@@ -764,7 +767,10 @@ describe('Code', () => {
     serve({ text: '<slot />' })
     const parts = [partAt(place())]
     const inspector = inspect(parts)
-    const card = partAt(place(), { file: 'components/Card.vue' })
+    const card = partAt(place(), {
+      file: 'components/Card.vue',
+      slots: ['default'],
+    })
     inspector.inSlots = jest.fn(() => parts.slice(1))
     const tools = createTools({})
     tools.show(parts[0])
@@ -1106,6 +1112,12 @@ describe('Code', () => {
     await settle()
     const slots = wrapper.findAll('.druxt-example-source__slot')
     expect(slots).toHaveLength(3)
+    const labels = slots.wrappers.map((one) => one.attributes('aria-label'))
+    expect(labels).toEqual([
+      'Shows 1 component',
+      'Shows 1 component',
+      'May show 2 components',
+    ])
     const opened = []
     for (const slot of slots.wrappers) {
       await slot.trigger('click')
@@ -1141,16 +1153,27 @@ describe('Code', () => {
 <slot
   name="pager"
 />
-<slot />`,
+<slot />
+<slot name="pager"></slot>
+<slot name='single'>
+  <!-- Nothing yet -->
+</slot>
+<slot name="pager"><b /></slot>
+<slot name="pager">`,
     })
     const inspector = inspect([])
-    inspector.isSlotEmpty = jest.fn((part, name) => name === 'pager')
+    inspector.isSlotEmpty = jest.fn((part, name) =>
+      ['pager', 'single'].includes(name)
+    )
     const tools = createTools({})
     tools.show(partAt(place()))
     const wrapper = draw(Code, tools, { propsData: { inspector } })
     await settle()
     const empty = wrapper.findAll('.druxt-example-source__empty').wrappers
     expect(empty.map((one) => one.attributes('aria-label'))).toEqual([
+      'Empty on this page',
+      'Empty on this page',
+      'Empty on this page',
       'Empty on this page',
       'Empty on this page',
     ])
@@ -1160,7 +1183,7 @@ describe('Code', () => {
       lines.flatMap((one, at) =>
         one.find('.druxt-example-source__empty').exists() ? [at + 1] : []
       )
-    ).toEqual([1, 7])
+    ).toEqual([1, 7, 9, 10, 14])
     expect(wrapper.find('.druxt-example-source__slot').exists()).toBe(false)
   })
 

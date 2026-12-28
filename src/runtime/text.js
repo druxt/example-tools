@@ -96,6 +96,8 @@ export const TEXT = {
     inside: 'Inside {name}',
     slotShows: 'Shows {count} components',
     slotShowsOne: 'Shows 1 component',
+    slotMayShow: 'May show {count} components',
+    slotMayShowOne: 'May show 1 component',
     slotEmpty: 'Empty on this page',
     backTo: 'Back to {name}',
     openOnGitHub: 'Open on GitHub',

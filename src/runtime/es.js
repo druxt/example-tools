@@ -86,6 +86,8 @@ export default {
   inside: 'Dentro de {name}',
   slotShows: 'Muestra {count} componentes',
   slotShowsOne: 'Muestra 1 componente',
+  slotMayShow: 'Puede mostrar {count} componentes',
+  slotMayShowOne: 'Puede mostrar 1 componente',
   slotEmpty: 'Vacío en esta página',
   backTo: 'Volver a {name}',
   openOnGitHub: 'Abrir en GitHub',

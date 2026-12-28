@@ -468,8 +468,8 @@ export default {
       const { inspector, part, source } = this
       if (!inspector || !/<slot\b/.test(source)) return
       this.rendered = inspector.inSlots(part)
-      const named = source.matchAll(/<slot\b[^>]*?\sname="([^"]+)"/g)
-      this.empty = ['default', ...[...named].map(([, name]) => name)].filter(
+      const named = source.matchAll(/<slot\b[^>]*?\sname=(["'])(.+?)\1/g)
+      this.empty = ['default', ...[...named].map(([, , name]) => name)].filter(
         (name) => inspector.isSlotEmpty(part, name)
       )
     },

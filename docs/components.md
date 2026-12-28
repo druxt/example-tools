@@ -13,9 +13,11 @@ click chooses it and opens the code panel, on the other side of the window:
 - **Code** is the file that drew the part. For a component that comes with Druxt or one
   of its modules, it is the package's own file, and the panel names the package. The arrow beside a line folds the element
   that starts there. An import of another of the site's files opens that file.
-  A `<slot>` says how many components it shows on this page. Click that to open it, and
-  a component in it to go to its own code. A slot that puts nothing on the page says so.
-  A name with a dotted line under it is one of the component's own: point at it, or
+  A `<slot>` with components in it says how many it shows on this page, or may show where
+  its name is worked out as the page is drawn. Click that, or the word `slot`, to open it,
+  and a component in it to go to its own code. A slot that is known to put nothing on the
+  page says that it is empty.
+  Any other name with a dotted line under it is one of the component's own: point at it, or
   tap it, for its value as it is now. By keyboard, Tab goes to one of the names, the
   arrow keys to the others, and Enter opens the value. Escape closes it, and then the
   panel

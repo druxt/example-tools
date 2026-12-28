@@ -426,15 +426,22 @@ describe('createInspector', () => {
     const Nothing = App.extend({ render: (h) => h() })
     const Bare = App.extend({ render: (h) => h('div', [h('p')]) })
     const Word = App.extend({ render: (h) => h('div', 'Next') })
-    const names = 'comment unmet space bare word text tag picture data gone odd'
+    // Two that have the same props, and not the same on the page.
+    const Twin = App.extend({
+      render(h) {
+        return this.$attrs.shown ? h('p', 'Here') : h()
+      },
+    })
+    const names =
+      'comment unmet space bare word text tag picture data twin gone odd shown'
     const View = App.extend({
       __exampleFile: 'components/View.vue',
       render(h) {
         const slots = names
           .split(' ')
-          .filter((name) => !/gone|odd/.test(name))
+          .filter((name) => !/gone|odd|shown/.test(name))
           .map((name) => this.$scopedSlots[name]({}))
-        return h('section', slots)
+        return h('section', [h(Twin), ...slots])
       },
     })
     const app = new App({
@@ -451,9 +458,11 @@ describe('createInspector', () => {
             tag: () => [h('a')],
             picture: () => [h('img')],
             data: () => [' ', h(Word, { key: 'data' })],
+            twin: () => [h(Twin, { attrs: { shown: true } })],
             // It is not on the page, so nothing is known of it.
             gone: () => [h(Nothing, { key: 'gone' })],
             odd: ({ item }) => [item.title],
+            shown: ({ shown }) => [shown ? 'Here' : h()],
           },
         }),
     })

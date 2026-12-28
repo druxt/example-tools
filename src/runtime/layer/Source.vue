@@ -223,6 +223,24 @@ export default {
       )
     },
 
+    /** Whether the parts of the slot on a line are known to be in it. */
+    isKnown(index) {
+      const name = this.slotOn(index)
+      return this.partsIn(index).every(({ slots = [] }) => slots.includes(name))
+    },
+
+    /** Whether the slot on a line has something of its own to show. */
+    hasOwn(index) {
+      const { end, line } = this.tagEnd(index)
+      if (!end || end[1] === '/>') return false
+      const [first, ...more] = this.lines.slice(line)
+      const inside = [...first.slice(first.indexOf(end) + 1), ...more.flat()]
+      const next = inside.find(
+        ([kind, text]) => kind !== 'comment' && text.trim()
+      )
+      return !!next && next[1] !== '</'
+    },
+
     /** The line that ends the tag of the slot on a line, and what ends it. */
     tagEnd(index) {
       const after = this.lines[index].findIndex(([, text]) => text === 'slot')
@@ -273,16 +291,18 @@ export default {
     this.lines.forEach((tokens, index) => {
       if (!isSlot(index)) return
       const count = this.partsIn(index).length
-      const { isClosed, line } = this.tagEnd(index)
+      const { line } = this.tagEnd(index)
       // One with a text of its own shows that when it is empty.
       const isEmpty =
-        !count && isClosed && this.empty.includes(this.slotOn(index))
+        !count && !this.hasOwn(index) && this.empty.includes(this.slotOn(index))
       if (count || isEmpty) said.set(line, { count, index })
     })
     // The words are the styles', as the numbers are.
     const say = ({ count, index }) => {
+      // One whose name only the page knows can have any of them.
+      const shows = this.isKnown(index) ? 'slotShows' : 'slotMayShow'
       const label = count
-        ? this.t(count > 1 ? 'slotShows' : 'slotShowsOne', { count })
+        ? this.t(count > 1 ? shows : `${shows}One`, { count })
         : this.t('slotEmpty')
       if (!count)
         return h('span', {

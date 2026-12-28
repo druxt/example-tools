@@ -274,27 +274,43 @@ const slotsOf = ({ $vnode }, { $scopedSlots }) => {
   })
 }
 
-/** The component that was drawn for a node, wherever it is in another. */
-const drawnFor = (node, { $children }) => {
-  for (const vm of $children) {
-    const one = isSameNode(vm.$vnode, node) ? vm : drawnFor(node, vm)
-    if (one) return one
+/**
+ * The components that a node can be, wherever they are in another. More than
+ * one can have the same props, and nothing says which of them it is.
+ */
+const drawnFor = (node, { $children }) =>
+  $children.flatMap((vm) =>
+    isSameNode(vm.$vnode, node) ? [vm] : drawnFor(node, vm)
+  )
+
+/** Stands in for what a slot is given, and fails for one that reads it. */
+const UNKNOWN = new Proxy(
+  {},
+  {
+    get(given, name) {
+      throw new Error(`The slot needs ${String(name)}`)
+    },
   }
-  return null
+)
+
+/** Whether a component put nothing on the page. */
+const isBlank = ({ $el }) => {
+  if ($el.nodeType === 8) return true
+  const { height, width } = boxOf($el)
+  return !$el.textContent.trim() && !(height && width)
 }
 
 /**
  * Whether nodes put nothing on the page. One whose component isn't found can
- * have something, so it counts as if it does.
+ * have something, so it counts as if it does, and so does one that can be any
+ * of a few when one of them has something.
  */
 const isNothing = (nodes, drawer) =>
   [nodes].flat(Infinity).every((node) => {
     if (!node || node.isComment) return true
     if (!node.componentOptions) return !node.tag && !`${node.text}`.trim()
-    const { $el } = drawnFor(node, drawer) || {}
-    if (!$el || $el.nodeType === 8) return !!$el
-    const { height, width } = boxOf($el)
-    return !$el.textContent.trim() && !(height && width)
+    const drawn = drawnFor(node, drawer)
+    return drawn.length > 0 && drawn.every(isBlank)
   })
 
 const depthOf = (vm) => {
@@ -415,7 +431,7 @@ export const createInspector = (vue) => {
       const slot = drawer.$scopedSlots[name]
       if (!slot) return true
       try {
-        return isNothing(slot({}), drawer)
+        return isNothing(slot(UNKNOWN), drawer)
       } catch (e) {
         // It needs something that only its component can give it.
         return false
