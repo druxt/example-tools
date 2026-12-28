@@ -61,6 +61,17 @@ const drupalName = (vm, kind) => {
 /** The file a component is in, which the build gives the example's own. */
 const fileOf = (vm) => ((vm || {}).$options || {}).__exampleFile || ''
 
+/**
+ * The component of the example's that draws a Druxt module in its own template,
+ * as the module's default slot. Druxt then looks for no component to draw it.
+ */
+const slotOwner = ({ $options, $scopedSlots, $vnode, component }) => {
+  if (!KINDS[$options.name] || !($scopedSlots || {}).default) return null
+  if (((component || {}).options || []).length) return null
+  const { context } = $vnode || {}
+  return fileOf(context) ? context : null
+}
+
 // A component of the example's that is here draws something of Druxt's.
 const WRAPPER = /(?:^|\/)components\/druxt\//
 
@@ -304,13 +315,22 @@ export const createInspector = (vue) => {
     )
     // A file that draws a Druxt module is that module's, not another part.
     const drawing = new Set(all.map(({ $refs }) => ($refs || {}).component))
+    // So the one that fills a module's slot can be another module's file, and
+    // the code panel then goes to that module.
+    const whereIs = (owner) => {
+      const at = all.find(({ $refs }) => ($refs || {}).component === owner)
+      const vm = at && KINDS[at.$options.name] ? at : owner
+      return { depth: depthOf(vm), el: vm.$el, file: fileOf(owner) }
+    }
     return (
       all
         .filter((vm) => KINDS[vm.$options.name] || !drawing.has(vm))
-        .map((vm) => ({
-          part: { depth: depthOf(vm), el: vm.$el, ...describe(vm) },
-          vm,
-        }))
+        .map((vm) => {
+          const part = { depth: depthOf(vm), el: vm.$el, ...describe(vm) }
+          const owner = part.file ? null : slotOwner(vm)
+          if (owner) part.slotOf = whereIs(owner)
+          return { part, vm }
+        })
         // As a reader comes to them: each after what it is in.
         .sort(({ part: a }, { part: b }) => {
           if (a.el === b.el) return a.depth - b.depth

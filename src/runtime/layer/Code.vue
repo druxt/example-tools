@@ -53,7 +53,30 @@
         <DruxtExampleIcon :name="copyIcon(tools.path(part.file))" />
       </button>
     </div>
-    <p v-else class="druxt-example-panel__note">{{ tools.t('ownDrawing') }}</p>
+    <p v-else class="druxt-example-panel__note">
+      <template v-if="part.slotOf">
+        {{ tools.t('slotDrawing', { name: titleOf(part.slotOf) }) }}
+        <button
+          class="druxt-example-link"
+          type="button"
+          @click="enter(part.slotOf)"
+        >
+          {{ tools.t('showCode') }}
+        </button>
+      </template>
+      <template v-else-if="tabs.includes('names')">
+        {{ tools.t('ownDrawing') }} {{ tools.t('drawAnother') }}
+        <button
+          v-if="tab !== 'names'"
+          class="druxt-example-link"
+          type="button"
+          @click="goTo('names')"
+        >
+          {{ tools.t('names') }}
+        </button>
+      </template>
+      <template v-else>{{ tools.t('ownDrawing') }}</template>
+    </p>
 
     <div
       v-if="tabs.length > 1"
@@ -436,8 +459,13 @@ export default {
     turn(by) {
       const { length } = this.tabs
       const next = (this.tabs.indexOf(this.tab) + by + length) % length
-      this.tab = this.tabs[next]
-      this.$refs.tabs[next].focus()
+      this.goTo(this.tabs[next])
+    },
+
+    /** Opens a tab, with the keyboard on it. */
+    goTo(name) {
+      this.tab = name
+      this.$refs.tabs[this.tabs.indexOf(name)].focus()
     },
 
     /**

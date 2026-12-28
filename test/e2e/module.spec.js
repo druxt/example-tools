@@ -79,6 +79,38 @@ test.describe('the example application', () => {
     await expect(open).toBeFocused()
   })
 
+  test('keeps its code readable where a site has a look for code', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    // As Bulma has it, after the package's own styles.
+    await page.addStyleTag({
+      content: 'code, pre { background: #f5f5f5; color: #c00; padding: 9px }',
+    })
+    await page.getByRole('button', { name: 'Try it' }).click()
+    const line = page.locator('.druxt-example-diff code').first()
+    await expect(line).toBeVisible()
+    await expect(line).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(line).toHaveCSS('padding', '0px')
+    await expect(line).not.toHaveCSS('color', 'rgb(204, 0, 0)')
+  })
+
+  test('lays a request out for the room it has', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    const drawer = page.locator('.druxt-example-drawer')
+    await drawer.getByRole('button', { name: 'Raw JSON:API' }).click()
+    const request = drawer.locator('.druxt-example-raw__request')
+    const columns = () =>
+      request.evaluate(
+        (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length
+      )
+    await expect.poll(columns).toBe(2)
+    // In a sidebar, the names go over their values, however wide the window.
+    await drawer.evaluate((el) => (el.style.width = '350px'))
+    await expect.poll(columns).toBe(1)
+  })
+
   test('starts a panel lower for a site that says so', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/')

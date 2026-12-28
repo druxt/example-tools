@@ -84,8 +84,11 @@ export const TEXT = {
     sourceCode: 'Source code',
     fold: 'Lines {from} to {to}',
     noSource: "This site does not have the file's code to show.",
-    ownDrawing:
-      'Druxt drew this itself. To draw it another way, add a component with one of the names it tried.',
+    ownDrawing: 'Druxt drew this itself.',
+    drawAnother:
+      'To draw it another way, add a component with one of the names it tried.',
+    slotDrawing:
+      '{name} draws this in its own template, so Druxt looked for no component.',
     inside: 'Inside {name}',
     inSlot: 'What this slot renders here',
     backTo: 'Back to {name}',

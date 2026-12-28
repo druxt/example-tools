@@ -438,6 +438,7 @@ describe('Code', () => {
   test('says so when Druxt drew the part itself, or the text is not there', async () => {
     const own = await show(partAt(place(), { file: '', options: ['A'] }))
     expect(own.wrapper.text()).toContain('Druxt drew this itself')
+    expect(own.wrapper.text()).toContain('one of the names it tried')
     expect(own.wrapper.find('.druxt-example-names').text()).toBe('A')
     expect(global.fetch).not.toHaveBeenCalled()
     serve({ text: null })
@@ -449,6 +450,49 @@ describe('Code', () => {
     })
     const offline = await show(FILE)
     expect(offline.wrapper.text()).toContain("does not have the file's code")
+  })
+
+  test('goes to the names that Druxt tried, and suggests none without them', async () => {
+    const own = { asks: [['/menu_items/main']], file: '' }
+    const requests = [{ method: 'GET', url: '/jsonapi/menu_items/main' }]
+    const { wrapper } = await show(
+      partAt(place(), { ...own, options: ['A', 'B'] }),
+      { requests }
+    )
+    expect(wrapper.find('.druxt-example-names').exists()).toBe(false)
+    await button(
+      wrapper.find('.druxt-example-panel__note'),
+      'Names tried'
+    ).trigger('click')
+    expect(wrapper.find('.druxt-example-names').text()).toMatch(/^A\s*B$/)
+    expect(document.activeElement.textContent.trim()).toBe('Names tried')
+    expect(wrapper.find('.druxt-example-panel__note button').exists()).toBe(
+      false
+    )
+    const none = await show(partAt(place(), { ...own, options: [] }))
+    expect(none.wrapper.find('.druxt-example-panel__note').text()).toBe(
+      'Druxt drew this itself.'
+    )
+  })
+
+  test('goes to the file whose own template draws the part', async () => {
+    const slotOf = {
+      depth: 2,
+      el: place(),
+      file: 'components/EntityForm.vue',
+    }
+    const part = partAt(place(), {
+      file: '',
+      name: 'DruxtEntityForm',
+      options: [],
+      slotOf,
+    })
+    const { wrapper } = await show(part)
+    const note = wrapper.find('.druxt-example-panel__note')
+    expect(note.text()).toContain('EntityForm.vue draws this in its own')
+    expect(note.text()).not.toContain('names it tried')
+    await button(note, 'Show the code').trigger('click')
+    expect(wrapper.emitted('show')).toEqual([[{ ...slotOf, from: part }]])
   })
 
   test('is on the side away from its part, and leaves it to be seen on a phone', async () => {
@@ -1180,6 +1224,32 @@ describe('Code', () => {
 })
 
 describe('Source', () => {
+  test('is laid out by the width it has', async () => {
+    let sized
+    const [disconnect, observe] = [jest.fn(), jest.fn()]
+    global.ResizeObserver = jest.fn((fn) => {
+      sized = (width) => fn([{ contentRect: { width } }])
+      return { disconnect, observe }
+    })
+    try {
+      const raw = draw(Raw, createTools({}), {
+        propsData: { path: '/jsonapi' },
+      })
+      expect(observe).toHaveBeenCalledWith(raw.element)
+      expect(raw.classes('is-wide')).toBe(false)
+      sized(560)
+      await settle()
+      expect(raw.classes('is-wide')).toBe(true)
+      sized(559)
+      await settle()
+      expect(raw.classes('is-wide')).toBe(false)
+      raw.destroy()
+      expect(disconnect).toHaveBeenCalled()
+    } finally {
+      delete global.ResizeObserver
+    }
+  })
+
   test('numbers its lines, and goes to the one it is asked for', async () => {
     const propsData = {
       source: 'a\n\n<h3>\n',
