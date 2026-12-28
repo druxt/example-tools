@@ -225,7 +225,8 @@ export default [{ title: 'Change the content', body: '...', pane: Workspaces }]
 ```
 
 While the site runs for editing, a step's file opens in the editor. That is the
-one `EDITOR` names, or `code`.
+one `EDITOR` names, or `code`. StackBlitz, VS Code and the editors made from it go
+to the step's line too.
 
 ## The notes
 
@@ -266,13 +267,24 @@ size, and the answer as a tree that folds.
 
 ## The components
 
-The Components button outlines each part of the page. Pointing at a part, or moving
-the keyboard to it, shows its name. A click chooses it and opens the code panel, on
-the other side of the window:
+The Components button marks the corners of each part of the page that Druxt drew.
+That is each Druxt module, and each file in `components/druxt/`. A component
+of the example's theme has a thin line, and only as the pointer or the keyboard is
+on it. The Druxt part around it has its name then too, where there is room.
 
-- **Code** is the file that drew the part
+Pointing at a part, or moving the keyboard to it, outlines it and shows its name. A
+click chooses it and opens the code panel, on the other side of the window:
+
+- **Code** is the file that drew the part. The arrow beside a line folds the element
+  that starts there. An import of another of the site's files opens that file.
+  A `<slot>` opens to the parts it renders on this page, and each goes to its own code
 - **Raw JSON:API** is what Drupal answers for it
 - **Names tried** is the names Druxt looked for, in order, and the one it used
+- **Page** is every part of the page, each under the one it is in. Choosing one goes
+  to it, and the list stays open
+
+The arrow at the top folds the panel down to its name and its buttons. It does so by
+itself once **Open in the editor** has the file open, so the page can be seen.
 
 `$druxtExample.show('components/Card.vue')` opens the same panel for any file.
 

@@ -59,6 +59,12 @@ const drupalName = (vm, kind) => {
 /** The file a component is in, which the build gives the example's own. */
 const fileOf = (vm) => ((vm || {}).$options || {}).__exampleFile || ''
 
+// A component of the example's that is here draws something of Druxt's.
+const WRAPPER = /(?:^|\/)components\/druxt\//
+
+const plainName = (file) =>
+  file.replace(/^components\//, '').replace(/\.vue$/, '')
+
 /**
  * One mounted component, as the overlay and the code panel describe it.
  *
@@ -73,21 +79,26 @@ export const describe = (vm) => {
     if (!file) return null
     return {
       kind: 'component',
-      name: file.replace(/^components\//, '').replace(/\.vue$/, ''),
+      druxt: WRAPPER.test(file),
+      name: plainName(file),
       drupal: '',
       file,
       quiet: true,
     }
   }
   const { is = '', options = [] } = vm.component || {}
+  const drawing = fileOf((vm.$refs || {}).component)
   return {
     kind: meta.kind,
+    druxt: true,
     name,
+    // The example's own component that draws it, by its place in the site.
+    wrapper: plainName(drawing),
     drupal: drupalName(vm, meta.kind),
     // The component Druxt picked to draw it, and the names it looked for.
     drawn: is === 'DruxtWrapper' ? '' : is,
     options,
-    file: fileOf((vm.$refs || {}).component),
+    file: drawing,
     docs: meta.docs,
     asks: addresses(vm, meta.kind),
     quiet: meta.kind === 'field' || QUIET.test(vm.type || ''),
@@ -178,6 +189,62 @@ export const boxOf = (el) => {
   }
 }
 
+/** Whether a component is another one, or somewhere below it. */
+const isWithin = (vm, outer) => {
+  for (let up = vm; up; up = up.$parent) if (up === outer) return true
+  return false
+}
+
+/**
+ * What came to a component in a slot, and has another component in it or is
+ * it: the outermost that was written somewhere outside.
+ */
+const givenAround = (vm, outer) => {
+  let given = null
+  for (let up = vm; up && up !== outer; up = up.$parent)
+    if (!isWithin(up.$vnode.context, outer)) given = up
+  return given
+}
+
+/** Whether two nodes are for the same component, with the same props. */
+const isSameNode = (a, b) => {
+  const [one, other] = [a, b].map((node) => node.componentOptions || {})
+  const [mine, theirs] = [one, other].map((from) => from.propsData || {})
+  return (
+    one.Ctor === other.Ctor &&
+    a.key === b.key &&
+    Object.keys({ ...mine, ...theirs }).every(
+      (key) => mine[key] === theirs[key]
+    )
+  )
+}
+
+/**
+ * The names of the slots that have a component in them. Vue keeps no note of
+ * that, so this asks each slot what it has. Druxt gives a part under a name of
+ * its own, and with the others in `default`.
+ */
+const slotsOf = ({ $vnode }, { $scopedSlots }) => {
+  const has = (nodes) =>
+    [nodes]
+      .flat()
+      .some(
+        (node) =>
+          node &&
+          (isSameNode(node, $vnode) ||
+            has(node.children) ||
+            has((node.componentOptions || {}).children))
+      )
+  return Object.keys($scopedSlots).filter((name) => {
+    try {
+      return has($scopedSlots[name]({}))
+    } catch (e) {
+      // It needs something that only its component can give it.
+      return false
+    }
+  })
+}
+
 const depthOf = (vm) => {
   let depth = 0
   for (let up = vm.$parent; up; up = up.$parent) depth++
@@ -189,9 +256,11 @@ const depthOf = (vm) => {
  * server sent, so the overlay can't make a page hydrate differently.
  *
  * @param {object} vue - The application's Vue constructor.
- * @returns {{ parts: () => object[], onChange: (fn: Function) => Function }}
- *   `parts` lists what is on the page, in its order, and `onChange` calls
- *   back when that may have changed, until the function it returns is called.
+ * @returns {{ parts: () => object[], inSlots: (part: object) => object[], onChange: (fn: Function) => Function }}
+ *   `parts` lists what is on the page, in its order. `inSlots` lists what is
+ *   in the slots of the file that drew a part, each with the `slots` it is
+ *   known to be in. `onChange` calls back when any
+ *   of it may have changed, until the function it returns is called.
  */
 export const createInspector = (vue) => {
   const mounted = new Set()
@@ -214,25 +283,64 @@ export const createInspector = (vue) => {
     },
   })
 
+  /** Each part of the page, with its component. */
+  const found = () => {
+    const all = [...mounted].filter(
+      ({ $el }) =>
+        $el && $el.nodeType === 1 && $el.isConnected && !$el.closest(OWN)
+    )
+    // A file that draws a Druxt module is that module's, not another part.
+    const drawing = new Set(all.map(({ $refs }) => ($refs || {}).component))
+    return (
+      all
+        .filter((vm) => KINDS[vm.$options.name] || !drawing.has(vm))
+        .map((vm) => ({
+          part: { depth: depthOf(vm), el: vm.$el, ...describe(vm) },
+          vm,
+        }))
+        // As a reader comes to them: each after what it is in.
+        .sort(({ part: a }, { part: b }) => {
+          if (a.el === b.el) return a.depth - b.depth
+          const { DOCUMENT_POSITION_FOLLOWING: after } = Node
+          return a.el.compareDocumentPosition(b.el) & after ? -1 : 1
+        })
+    )
+  }
+
+  /**
+   * What a part's file drew: the part itself, or for a file that the part's
+   * own one imports, what is in it. For a file alone, all that it drew.
+   */
+  const drawnBy = (all, { depth, el, file }) => {
+    const named = all.find(({ part }) => isSame(part, { depth, el }))
+    if (named && named.part.file === file) return [named]
+    return all.filter(
+      ({ part, vm }) =>
+        file && part.file === file && (!named || isWithin(vm, named.vm))
+    )
+  }
+
   return {
-    parts() {
-      const all = [...mounted].filter(
-        ({ $el }) =>
-          $el && $el.nodeType === 1 && $el.isConnected && !$el.closest(OWN)
-      )
-      // A file that draws a Druxt module is that module's, not another part.
-      const drawing = new Set(all.map(({ $refs }) => ($refs || {}).component))
-      return (
-        all
-          .filter((vm) => KINDS[vm.$options.name] || !drawing.has(vm))
-          .map((vm) => ({ depth: depthOf(vm), el: vm.$el, ...describe(vm) }))
-          // As a reader comes to them: each after what it is in.
-          .sort((a, b) => {
-            if (a.el === b.el) return a.depth - b.depth
-            const { DOCUMENT_POSITION_FOLLOWING: after } = Node
-            return a.el.compareDocumentPosition(b.el) & after ? -1 : 1
-          })
-      )
+    parts: () => found().map(({ part }) => part),
+
+    inSlots(part) {
+      const all = found()
+      const [host] = drawnBy(all, part)
+      if (!host) return []
+      const drawer = (host.vm.$refs || {}).component || host.vm
+      const given = []
+      for (const one of all) {
+        if (one === host || !isWithin(one.vm, drawer)) continue
+        const outermost = givenAround(one.vm, drawer)
+        if (!outermost) continue
+        if (given.some(({ vm }) => isWithin(one.vm, vm))) continue
+        const slots = slotsOf(outermost, drawer)
+        given.push({ ...one, part: { ...one.part, slots } })
+      }
+      return visible(
+        given.map((one) => one.part),
+        boxOf
+      ).map((one) => one.part)
     },
     onChange(fn) {
       listeners.add(fn)
@@ -246,6 +354,10 @@ const LABEL = 26
 // them.
 const LETTER = 8
 const BESIDE = 19
+// And the Druxt mark on the label of a part that is Druxt's.
+const MARK = 30
+// How far outside a part its corners go, clear of its words.
+const ROOM = 5
 // How far a label wider than its part stands from it.
 const GAP = 4
 // Two boxes this close to each other look like one.
@@ -268,10 +380,10 @@ const near = (a, b) =>
  * It joins the line around its part, as a tab does. One wider than the part
  * would stick out past that line, so it stands on its own beside it.
  */
-const labelOf = (box, names, { bar, width, x, y }) => {
+const labelOf = (box, names, { bar, mark, width, x, y }) => {
   const wide = names.reduce((sum, name) => {
-    return sum + String(name || '').length * LETTER + BESIDE
-  }, 0)
+    return sum + name.length * LETTER + BESIDE
+  }, mark)
   const loose = wide > box.width
   const gap = loose ? GAP : 0
   const first = y + bar
@@ -293,6 +405,48 @@ const labelOf = (box, names, { bar, width, x, y }) => {
     ? { ...side, loose, place: 'below', top: box.top + box.height + gap }
     : { ...side, loose, place: 'inside', top: Math.max(box.top, first) + gap }
 }
+
+/** What a label says of a part: a Druxt module has the wrapper that drew it. */
+const said = ({ name, wrapper }) => words(name, wrapper)
+
+/**
+ * The parts there is something to see of, with their boxes: not an empty
+ * region, or a block that drew nothing, nor a word of what another draws.
+ */
+const visible = (parts, box) => {
+  const seen = []
+  for (const part of parts) {
+    const { el, kind } = part
+    const isWord =
+      kind === 'component' &&
+      INLINE.test(el.tagName) &&
+      seen.some(({ part: outer }) => outer.el.contains(el))
+    if (isWord) continue
+    const at = box(el)
+    if (at.width && at.height) seen.push({ at, part })
+  }
+  return seen
+}
+
+/**
+ * The parts as a tree: each after what it is in, with how deep that is.
+ *
+ * @param {object[]} parts - From an inspector's `parts`.
+ * @param {Function} [box] - Measures an element.
+ * @returns {{ level: number, part: object }[]} The rows, the outermost at 0.
+ */
+export const treeOf = (parts, box = boxOf) => {
+  const open = []
+  return visible(parts, box).map(({ part }) => {
+    while (open.length && !open[open.length - 1].contains(part.el)) open.pop()
+    open.push(part.el)
+    return { level: open.length - 1, part }
+  })
+}
+
+/** Whether two answers of an inspector are the same part of the page. */
+export const isSame = (a, b) =>
+  !!a && !!b && a.el === b.el && a.depth === b.depth
 
 /**
  * As much of a box as is inside the page's own width. One past the edge, as in
@@ -318,7 +472,9 @@ const inPage = (box, { width, x }) => {
  * @param {object|null} [view.chosen] - The part whose code is showing.
  * @param {Function} [view.box] - Measures an element.
  * @returns {object[]} The groups, each with its parts, the `main` one, its box
- *   and where its label goes.
+ *   and where its label goes. `druxt` says whether Druxt drew any of it, and
+ *   one that Druxt did not has the key of the nearest it did, in `within`.
+ *   `room` is how far its corners can go outside it, and not off the page.
  */
 export const layout = (
   parts,
@@ -333,18 +489,8 @@ export const layout = (
   } = {}
 ) => {
   const all = []
-  for (const part of parts) {
-    const { el, kind } = part
-    if (
-      kind === 'component' &&
-      INLINE.test(el.tagName) &&
-      all.some(({ parts: [outer] }) => outer.el.contains(el))
-    ) {
-      continue
-    }
-    const seen = box(el)
-    // An empty region, or a block that drew nothing, has nothing to name.
-    if (!seen.width || !seen.height) continue
+  for (const { at: seen, part } of visible(parts, box)) {
+    const { el } = part
     const at = {
       left: seen.left + x,
       top: seen.top + y,
@@ -373,25 +519,41 @@ export const layout = (
     : []
   const active = under[under.length - 1]
 
+  const isDruxt = (group) => group.parts.some(({ druxt }) => druxt)
+  const druxt = groups.filter(isDruxt)
+
   return groups.map((group) => {
     // The page's entity says more than the router that drew it.
     const loud = group.parts.filter(({ quiet }) => !quiet)
     const main =
       loud.find(({ kind }) => kind !== 'router') || loud[0] || group.parts[0]
+    const [{ el }] = group.parts
+    const around = druxt
+      .filter(({ parts: [outer] }) => outer.el.contains(el))
+      .pop()
+    const own = isDruxt(group)
     return {
       ...group,
       main,
-      active: group === active,
-      chosen:
-        !!chosen &&
-        group.parts.some(
-          ({ depth, el }) => el === chosen.el && depth === chosen.depth
-        ),
-      label: labelOf(
-        group.box,
-        group.parts.map(({ name }) => name),
-        { bar, width, x, y }
+      druxt: own,
+      room: Math.max(
+        0,
+        Math.min(
+          ROOM,
+          group.box.left - x,
+          x + width - group.box.left - group.box.width
+        )
       ),
+      within: !own && around ? around.key : null,
+      active: group === active,
+      chosen: !!chosen && group.parts.some((part) => isSame(part, chosen)),
+      label: labelOf(group.box, group.parts.map(said), {
+        bar,
+        mark: own ? MARK : 0,
+        width,
+        x,
+        y,
+      }),
     }
   })
 }

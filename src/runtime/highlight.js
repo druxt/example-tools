@@ -189,3 +189,63 @@ export const highlightLines = (text, file) => {
   }
   return lines
 }
+
+/**
+ * The line that has a text in it: the first in the code itself, or else in a
+ * comment, which can have the same line to explain it.
+ *
+ * @param {string[][][]} lines - From `highlightLines`.
+ * @param {string} text - What to look for, which is on one line.
+ * @returns {number} Its index, or -1.
+ */
+export const lineOf = (lines, text) => {
+  if (!text) return -1
+  const has = (tokens) =>
+    tokens
+      .map(([, found]) => found)
+      .join('')
+      .includes(text)
+  // A comment's own words can't match, and the code around it stays apart.
+  const code = (tokens) =>
+    tokens.map(([kind, found]) => [kind, kind === 'comment' ? '\n' : found])
+  const inCode = lines.findIndex((one) => has(code(one)))
+  return inCode < 0 ? lines.findIndex(has) : inCode
+}
+
+// The elements that have no closing tag.
+const VOID =
+  /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/
+
+/**
+ * Which lines of markup fold: each that starts an element, with the line that
+ * ends it. Of two that start on one line, it is the longer.
+ *
+ * @param {string[][][]} lines - From `highlightLines`.
+ * @returns {Map<number, number>} The last line of each, by its first.
+ */
+export const foldsOf = (lines) => {
+  const folds = new Map()
+  const open = []
+  let inTag = false
+  lines.forEach((tokens, line) =>
+    tokens.forEach(([kind, text], index) => {
+      const [next, name] = tokens[index + 1] || []
+      if (kind !== 'mark') return
+      if (inTag && /^\/?>$/.test(text)) {
+        inTag = false
+        const { name: opened } = open[open.length - 1]
+        if (text === '/>' || VOID.test(opened)) open.pop()
+      } else if (text === '<' && next === 'tag') {
+        inTag = true
+        open.push({ line, name })
+      } else if (text === '</') {
+        const at = open.map((one) => one.name).lastIndexOf(name)
+        if (at < 0) return
+        // One that was never closed goes with the one around it.
+        const [{ line: first }] = open.splice(at)
+        if (line > first) folds.set(first, line)
+      }
+    })
+  )
+  return folds
+}

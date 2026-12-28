@@ -82,7 +82,7 @@
               class="druxt-example-action"
               type="button"
               :aria-disabled="opening === 'busy' ? 'true' : null"
-              @click="open(step.file)"
+              @click="open(step.file, step.find)"
             >
               <DruxtExampleIcon name="open" />{{ tools.t('openInEditor') }}
             </button>
@@ -252,10 +252,10 @@ export default {
       return change ? [out, into] : [out]
     },
 
-    async open(file) {
+    async open(file, line) {
       const turn = (this.turnOf = {})
       this.opening = 'busy'
-      const isOpen = await openFile(this.tools, file)
+      const isOpen = await openFile(this.tools, file, line)
       if (turn === this.turnOf) this.opening = isOpen ? null : 'failed'
     },
 

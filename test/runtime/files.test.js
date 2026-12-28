@@ -35,6 +35,14 @@ describe('readFile', () => {
 })
 
 describe('openFile', () => {
+  test('names the line to go to', async () => {
+    global.fetch = jest.fn(async () => ({ ok: true }))
+    await openFile({ base: '/' }, 'a.vue', '<b>&</b>')
+    expect(global.fetch.mock.calls[0][0]).toBe(
+      '/_example/open?file=a.vue&line=%3Cb%3E%26%3C%2Fb%3E'
+    )
+  })
+
   test('asks for the editor, and says whether it opened', async () => {
     global.fetch = jest.fn(async () => ({ ok: true }))
     expect(await openFile({ base: '/' }, 'pages/_slug.vue')).toBe(true)

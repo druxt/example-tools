@@ -1,5 +1,5 @@
 <!-- The frame of a panel: the Druxt mark, a title, a line under it, and the
-     button that closes it. Escape closes it too. -->
+     button that closes it, after any other. Escape closes it too. -->
 <template>
   <aside
     class="druxt-example-panel"
@@ -12,6 +12,7 @@
         <h2 :id="id">{{ title }}</h2>
         <p><slot name="line" /></p>
       </div>
+      <slot name="action" />
       <button
         ref="close"
         class="druxt-example-icon-button"

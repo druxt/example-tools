@@ -7,8 +7,10 @@ import {
   KINDS,
   createInspector,
   describe as describePart,
+  isSame,
   layout,
   partAround,
+  treeOf,
 } from '../../src/runtime/inspector'
 
 const part = (name, data = {}, more = {}) =>
@@ -102,12 +104,25 @@ describe('describe', () => {
     const own = { $options: { __exampleFile: 'components/uk/Card.vue' } }
     expect(describePart(own)).toEqual({
       kind: 'component',
+      druxt: false,
       name: 'uk/Card',
       drupal: '',
       file: 'components/uk/Card.vue',
       quiet: true,
     })
     expect(describePart({ $options: { name: 'NuxtLink' } })).toBeNull()
+  })
+
+  test("says which are Druxt's: its modules, and what draws them", () => {
+    const file = 'components/druxt/menu/Default.vue'
+    const drawn = { $options: { __exampleFile: file } }
+    expect(
+      part('DruxtMenu', {}, { $refs: { component: drawn } })
+    ).toMatchObject({ druxt: true, wrapper: 'druxt/menu/Default' })
+    expect(part('DruxtMenu')).toMatchObject({ druxt: true, wrapper: '' })
+    expect(describePart(drawn).druxt).toBe(true)
+    const own = { $options: { __exampleFile: 'components/druxt-like/A.vue' } }
+    expect(describePart(own).druxt).toBe(false)
   })
 })
 
@@ -156,6 +171,97 @@ describe('createInspector', () => {
       'components/Outer.vue',
       'components/Inner.vue',
     ])
+    app.$destroy()
+  })
+
+  test('lists what is in the slots of a file, and not what it wrote', () => {
+    const App = Vue.extend()
+    const inspector = createInspector(App)
+    const file = (name, render) =>
+      App.extend({ __exampleFile: `components/${name}.vue`, render })
+    const Word = file('Word', (h) => h('p'))
+    const Card = file('Card', (h) => h('article', [h(Word)]))
+    const Note = file('Note', (h) => h('aside'))
+    // It has a note of its own, and its slot is in a frame of its own.
+    const Frame = file('Frame', function (h) {
+      return h('section', this.$slots.default)
+    })
+    const Page = file('druxt/Page', function (h) {
+      return h('div', [h(Note), h(Frame, this.$slots.default)])
+    })
+    // Not a part itself, as one of a module's own that picks what to draw.
+    const Picker = App.extend({ render: (h) => h(Card) })
+    const Entity = App.extend({
+      name: 'DruxtEntity',
+      data: () => ({ type: 'node--page', uuid: 'a' }),
+      render: (h) =>
+        h('main', [
+          h(Page, { ref: 'component' }, [h(Picker), h(Frame, [h(Word)])]),
+        ]),
+    })
+    const app = new App({ render: (h) => h(Entity) })
+    document.body.appendChild(app.$mount().$el)
+    const { getBoundingClientRect } = Element.prototype
+    Element.prototype.getBoundingClientRect = () => ({ width: 9, height: 9 })
+    const inside = (one) => inspector.inSlots(one).map(({ name }) => name)
+    const parts = inspector.parts()
+    const named = (name) => parts.find((one) => one.name === name)
+    expect(inside(named('DruxtEntity'))).toEqual(['Card', 'Frame'])
+    // The file alone, as a note has it.
+    expect(inside({ file: 'components/druxt/Page.vue' })).toEqual([
+      'Card',
+      'Frame',
+    ])
+    // A file that the page's own one imports, which has the page's slot in it.
+    const { depth, el } = named('DruxtEntity')
+    expect(inside({ depth, el, file: 'components/Frame.vue' })).toEqual([
+      'Card',
+      'Frame',
+    ])
+    expect(inside({ depth, el, file: 'components/Gone.vue' })).toEqual([])
+    expect(inside(named('Card'))).toEqual([])
+    expect(inside({ file: 'components/Gone.vue' })).toEqual([])
+    Element.prototype.getBoundingClientRect = getBoundingClientRect
+    app.$destroy()
+  })
+
+  test('knows which slot has a part, where it can be asked', () => {
+    const App = Vue.extend()
+    const inspector = createInspector(App)
+    const Card = App.extend({
+      __exampleFile: 'components/Card.vue',
+      props: ['title'],
+      render: (h) => h('article'),
+    })
+    const Section = App.extend({
+      __exampleFile: 'components/Section.vue',
+      render(h) {
+        const { header, main, row } = this.$scopedSlots
+        return h('section', [header(), main(), row({ item: { title: 'c' } })])
+      },
+    })
+    const card = (h, title) => h(Card, { props: { title } })
+    const app = new App({
+      render: (h) =>
+        h(Section, {
+          scopedSlots: {
+            a: () => [card(h, 'a')],
+            header: () => [h('div', [card(h, 'a')])],
+            main: () => [card(h, 'b')],
+            row: ({ item }) => [card(h, item.title)],
+          },
+        }),
+    })
+    document.body.appendChild(app.$mount().$el)
+    const { getBoundingClientRect } = Element.prototype
+    Element.prototype.getBoundingClientRect = () => ({ width: 9, height: 9 })
+    const parts = inspector.inSlots({ file: 'components/Section.vue' })
+    expect(parts.map(({ slots }) => slots)).toEqual([
+      ['a', 'header'],
+      ['main'],
+      [],
+    ])
+    Element.prototype.getBoundingClientRect = getBoundingClientRect
     app.$destroy()
   })
 
@@ -300,6 +406,46 @@ describe('askedFor, with names that start alike', () => {
     const url = '/jsonapi/block/block?a=header_top&r=header'
     expect(asked('DruxtBlockRegion', { name: 'header' }, [url])).toBe(url)
   })
+})
+
+describe('treeOf', () => {
+  const parts = (els) =>
+    els.map(([el, more], depth) => ({ depth, el, kind: 'entity', ...more }))
+
+  test('has each part after what it is in, and how deep that is', () => {
+    const box = rect(0, 0, 9, 9)
+    const deep = element(box)
+    const inner = element(box, [deep])
+    const nothing = element(rect(0, 0, 0, 0))
+    const outer = element(box, [inner, nothing])
+    const beside = element(box)
+    const all = parts([[outer], [inner], [inner], [deep], [nothing], [beside]])
+    expect(treeOf(all).map(({ level, part }) => [level, part.depth])).toEqual([
+      [0, 0],
+      [1, 1],
+      // Two that draw the same element: the second is in the first.
+      [2, 2],
+      [3, 3],
+      [0, 5],
+    ])
+  })
+
+  test('leaves out a word of what another draws', () => {
+    const word = document.createElement('a')
+    word.getBoundingClientRect = () => rect(0, 0, 9, 9)
+    const outer = element(rect(0, 0, 9, 9), [word])
+    const own = { kind: 'component' }
+    expect(treeOf(parts([[outer], [word, own]]))).toHaveLength(1)
+    expect(treeOf(parts([[word, own]]))).toHaveLength(1)
+  })
+})
+
+test('isSame knows a part from one answer in the next', () => {
+  const el = element(rect(0, 0, 1, 1))
+  expect(isSame({ el, depth: 1 }, { el, depth: 1, around: {} })).toBe(true)
+  expect(isSame({ el, depth: 1 }, { el, depth: 2 })).toBe(false)
+  expect(isSame(null, { el, depth: 1 })).toBe(false)
+  expect(isSame({ el, depth: 1 }, null)).toBe(false)
 })
 
 describe('partAround', () => {
@@ -484,4 +630,33 @@ describe('layout', () => {
       layout([outer, inner], { chosen }).map((group) => group.chosen)
     ).toEqual([true, false])
   })
+})
+
+test("layout names the Druxt part that a component of the theme's is in", () => {
+  const card = element(rect(10, 60, 50, 20))
+  const menu = element(rect(10, 50, 200, 100), [card])
+  const region = element(rect(0, 0, 400, 300), [menu])
+  const alone = element(rect(0, 400, 50, 50))
+  const theme = { kind: 'component', name: 'Card', druxt: false, quiet: true }
+  const druxt = { kind: 'menu', name: 'DruxtMenu', druxt: true, quiet: false }
+  const groups = layout(
+    [
+      { ...druxt, depth: 0, el: region },
+      { ...druxt, depth: 1, el: menu },
+      { ...theme, depth: 2, el: card },
+      { ...theme, depth: 3, el: alone },
+    ],
+    { width: 1000, height: 800 }
+  )
+  const [outer, inner, own, other] = [region, menu, card, alone].map((el) =>
+    groups.find(({ parts }) => parts[0].el === el)
+  )
+  expect(groups.map((one) => one.druxt)).toEqual(
+    groups.map(({ parts }) => parts[0].druxt)
+  )
+  expect(own.within).toBe(inner.key)
+  expect(other.within).toBeNull()
+  expect([outer.within, inner.within]).toEqual([null, null])
+  // The corners go outside a part, as far as the page does.
+  expect([outer.room, inner.room]).toEqual([0, 5])
 })

@@ -34,7 +34,9 @@ export const TEXT = {
     copyFailed: 'Not copied. Select the text and copy it.',
     copyPath: 'Copy the path',
     showCode: 'Show the code',
+    hideCode: 'Hide the code',
     openInEditor: 'Open in the editor',
+    editorOpened: 'Open in the editor now.',
     editorFailed:
       "The editor did not open. Find the file in your editor's list.",
     raw: 'Raw JSON:API',
@@ -72,11 +74,15 @@ export const TEXT = {
     namesIntro:
       'Druxt looks for these components in order, and uses the first that exists. Add one higher up the list to change only this part.',
     used: 'used',
+    tree: 'Page',
     sourceCode: 'Source code',
+    fold: 'Lines {from} to {to}',
     noSource: "This site does not have the file's code to show.",
     ownDrawing:
       'Druxt drew this itself. To draw it another way, add a component with one of the names it tried.',
     inside: 'Inside {name}',
+    inSlot: 'What this slot renders here',
+    backTo: 'Back to {name}',
     openOnGitHub: 'Open on GitHub',
     partDocs: '{name} docs',
     showsRouter: 'Shows the page at {what}',

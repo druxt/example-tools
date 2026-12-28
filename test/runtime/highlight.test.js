@@ -1,6 +1,11 @@
 import { readdirSync, readFileSync } from 'fs'
 import { join, resolve } from 'path'
-import { highlight, highlightLines } from '../../src/runtime/highlight'
+import {
+  foldsOf,
+  highlight,
+  highlightLines,
+  lineOf,
+} from '../../src/runtime/highlight'
 
 /** The tokens with a kind, as `kind:text`. */
 const kinds = (text, file) =>
@@ -183,4 +188,60 @@ test('highlightLines has a list of tokens for each line', () => {
     [['comment', 'b */']],
     [['', 'c']],
   ])
+})
+
+describe('lineOf', () => {
+  const at = (text, find) => lineOf(highlightLines(text, 'a.vue'), find)
+
+  test('finds a line of the code before one of a comment', () => {
+    const text = `<!--
+  Swap this: <h3>{{ text }}</h3>
+-->
+<template>
+  <h3>{{ text }}</h3> <!-- <b> -->
+</template>`
+    expect(at(text, '<h3>{{ text }}</h3>')).toBe(4)
+    expect(at(text, '<b>')).toBe(4)
+    expect(at(text, 'Swap')).toBe(1)
+    // In a comment beside code, and then in the code.
+    expect(at('<p>a</p> <!-- <h3> -->\n<h3>b</h3>', '<h3>')).toBe(1)
+    expect(at(text, 'gone')).toBe(-1)
+    expect(at(text, '')).toBe(-1)
+  })
+})
+
+describe('foldsOf', () => {
+  const folds = (text, file = 'a.vue') => [
+    ...foldsOf(highlightLines(text, file)),
+  ]
+
+  test('has the lines each element starts and ends on', () => {
+    const text = `<template>
+  <div
+    v-if="a > b"
+  >
+    <img src="a.png">
+    <Card />
+    <p>One line</p>
+    <ul><li>
+      1
+    </li></ul>
+  </div>
+</template>
+
+<script>
+export default { name: a < b ? '<p>' : '</p>' }
+</script>`
+    expect(folds(text)).toEqual([
+      [7, 9],
+      [1, 10],
+      [0, 11],
+      [13, 15],
+    ])
+  })
+
+  test('reads on past what was never opened, or never closed', () => {
+    expect(folds('<div>\n</p>\n<b>\n</div>\n<i>')).toEqual([[0, 3]])
+    expect(folds('const a = 1 < 2\n/>/.test(a)', 'a.js')).toEqual([])
+  })
 })
