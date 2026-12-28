@@ -4,5 +4,15 @@
   "initialVersions": {
     "@druxt/example-tools": "0.0.0"
   },
-  "changesets": []
+  "changesets": [
+    "component-values",
+    "docs-site",
+    "druxt-parts-first",
+    "example-bar",
+    "first-release",
+    "guide-and-components",
+    "own-drawing",
+    "screenshots",
+    "start-scripts"
+  ]
 }
