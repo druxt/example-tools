@@ -266,13 +266,20 @@ size, and the answer as a tree that folds.
 
 ## The components
 
-The Components button outlines each part of the page. Pointing at a part, or moving
-the keyboard to it, shows its name. A click chooses it and opens the code panel, on
-the other side of the window:
+The Components button marks the corners of each part of the page that Druxt drew.
+That is each Druxt module, and each file in `components/druxt/`. A component
+of the example's theme has a thin line, and only as the pointer or the keyboard is
+on it. The Druxt part around it has its name then too, where there is room.
 
-- **Code** is the file that drew the part
+Pointing at a part, or moving the keyboard to it, outlines it and shows its name. A
+click chooses it and opens the code panel, on the other side of the window:
+
+- **Code** is the file that drew the part. The arrow beside a line folds the element
+  that starts there
 - **Raw JSON:API** is what Drupal answers for it
 - **Names tried** is the names Druxt looked for, in order, and the one it used
+- **Page** is every part of the page, each under the one it is in. Choosing one goes
+  to it, and the list stays open
 
 `$druxtExample.show('components/Card.vue')` opens the same panel for any file.
 

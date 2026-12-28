@@ -189,3 +189,41 @@ export const highlightLines = (text, file) => {
   }
   return lines
 }
+
+// The elements that have no closing tag.
+const VOID =
+  /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/
+
+/**
+ * Which lines of markup fold: each that starts an element, with the line that
+ * ends it. Of two that start on one line, it is the longer.
+ *
+ * @param {string[][][]} lines - From `highlightLines`.
+ * @returns {Map<number, number>} The last line of each, by its first.
+ */
+export const foldsOf = (lines) => {
+  const folds = new Map()
+  const open = []
+  let inTag = false
+  lines.forEach((tokens, line) =>
+    tokens.forEach(([kind, text], index) => {
+      const [next, name] = tokens[index + 1] || []
+      if (kind !== 'mark') return
+      if (inTag && /^\/?>$/.test(text)) {
+        inTag = false
+        const { name: opened } = open[open.length - 1]
+        if (text === '/>' || VOID.test(opened)) open.pop()
+      } else if (text === '<' && next === 'tag') {
+        inTag = true
+        open.push({ line, name })
+      } else if (text === '</') {
+        const at = open.map((one) => one.name).lastIndexOf(name)
+        if (at < 0) return
+        // One that was never closed goes with the one around it.
+        const [{ line: first }] = open.splice(at)
+        if (line > first) folds.set(first, line)
+      }
+    })
+  )
+  return folds
+}

@@ -72,7 +72,9 @@ export const TEXT = {
     namesIntro:
       'Druxt looks for these components in order, and uses the first that exists. Add one higher up the list to change only this part.',
     used: 'used',
+    tree: 'Page',
     sourceCode: 'Source code',
+    fold: 'Lines {from} to {to}',
     noSource: "This site does not have the file's code to show.",
     ownDrawing:
       'Druxt drew this itself. To draw it another way, add a component with one of the names it tried.',

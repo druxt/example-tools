@@ -13,7 +13,7 @@
       :chosen="tools.selected"
       @show="show"
     />
-    <LayerCode v-if="tools.selected" @show="show" />
+    <LayerCode v-if="tools.selected" :inspector="inspector" @show="show" />
     <LayerGuide
       v-if="tools.steps.length && used"
       v-show="tools.guide && !tools.selected"

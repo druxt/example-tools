@@ -1,7 +1,7 @@
-<!-- The components: a line around each part of the page. The part under the
-     pointer, the one the keyboard is on, and the one whose code is showing
-     have their names on them. While this is on, a click on the page chooses a
-     part and shows its code. -->
+<!-- The components: the corners of each part of the page that Druxt drew. One
+     the example's theme drew has a thin line, as the pointer comes to it. The part under the pointer, the one the keyboard
+     is on, and the one whose code is showing have their names on them. While
+     this is on, a click on the page chooses a part and shows its code. -->
 <template>
   <nav class="druxt-example-parts" :aria-label="tools.t('parts')">
     <div
@@ -11,6 +11,8 @@
       :class="{
         'is-active': isActive(group),
         'is-chosen': group.chosen,
+        'is-around': isAround(group),
+        'is-druxt': group.druxt,
         'is-quiet': group.main.quiet,
       }"
       @focusin="focused = group.key"
@@ -19,12 +21,15 @@
       <button
         class="druxt-example-part__box"
         type="button"
-        :style="px(group.box)"
+        :style="{
+          ...px(group.box),
+          '--druxt-example-room': `${group.room}px`,
+        }"
         :aria-label="tools.t('showCodeOf', { name: group.main.name })"
         @click="$emit('show', group.main)"
       />
       <div
-        v-if="isActive(group) || group.chosen"
+        v-if="isNamed(group)"
         class="druxt-example-part__label"
         :class="[
           `druxt-example-part__label--${group.label.place}`,
@@ -32,18 +37,23 @@
         ]"
         :style="px(group.label)"
       >
+        <DruxtExampleMark v-if="group.druxt" />
         <!-- One of them is the box's own button again, for the pointer. -->
         <button
           v-for="part in group.parts"
           :key="part.depth"
           class="druxt-example-part__name"
+          :class="{ 'is-theme': !part.druxt }"
           type="button"
           :tabindex="part === group.main ? -1 : null"
           :aria-hidden="part === group.main ? 'true' : null"
           :aria-label="tools.t('showCodeOf', { name: part.name })"
           @click="$emit('show', part)"
         >
-          {{ part.name }}
+          {{ part.name
+          }}<span v-if="part.wrapper" class="druxt-example-part__wrapper">
+            {{ part.wrapper }}</span
+          >
         </button>
       </div>
     </div>
@@ -53,16 +63,21 @@
 <script>
 import { layout, OWN } from '../inspector.js'
 import { PICKING } from '../keys.js'
+import DruxtExampleMark from '../mark.js'
 import { barBottom } from './reveal.js'
 
 // How long, in ms, the pointer stays on a part before it is the active one.
 // Without it, the label goes as the pointer crosses another part to reach it.
 const DWELL = 80
+// Two labels closer than this, in pixels, would be over each other.
+const APART = 28
 
 const isOwn = (target) => !target.closest || !!target.closest(OWN)
 
 export default {
   name: 'DruxtExampleOverlay',
+
+  components: { DruxtExampleMark },
 
   props: {
     inspector: { type: Object, required: true },
@@ -74,6 +89,7 @@ export default {
 
   computed: {
     tools: ({ $druxtExample }) => $druxtExample,
+    current: ({ groups, isActive }) => groups.find(isActive),
   },
 
   watch: {
@@ -165,6 +181,20 @@ export default {
 
     isActive({ active, key }) {
       return this.focused === null ? active : this.focused === key
+    },
+
+    /** What Druxt drew around a component of the theme's, which is active. */
+    isAround({ key }) {
+      return !!this.current && this.current.within === key
+    },
+
+    /** One around the active part has its name too, where there is room. */
+    isNamed(group) {
+      if (this.isActive(group) || group.chosen) return true
+      return (
+        this.isAround(group) &&
+        Math.abs(group.label.top - this.current.label.top) >= APART
+      )
     },
 
     px: (box) =>

@@ -1,5 +1,6 @@
 <!-- One part of the page: the code of the file that drew it, what Drupal sent
-     for it, and the names Druxt tried. It opens on the side away from the
+     for it, the names Druxt tried, and the rest of the page's parts to go to.
+     It opens on the side away from the
      part, so both can be seen. -->
 <template>
   <DruxtExamplePanel
@@ -73,6 +74,7 @@
           :file="part.file || ''"
           :line="part.line"
           :label="tools.t('sourceCode')"
+          :t="tools.t"
         />
         <p v-else-if="missing" class="druxt-example-panel__note" role="status">
           {{ tools.t('noSource') }}
@@ -95,6 +97,26 @@
           </li>
         </ol>
       </template>
+      <ul v-else-if="tab === 'tree'" class="druxt-example-tree">
+        <li v-for="(row, index) in rows" :key="index">
+          <button
+            :ref="row.isHere ? 'here' : null"
+            type="button"
+            :class="{ 'is-druxt': row.part.druxt }"
+            :style="{ paddingLeft: `${12 + Math.min(row.level, 8) * 14}px` }"
+            :aria-current="row.isHere ? 'true' : null"
+            @click="$emit('show', row.part)"
+          >
+            <DruxtExampleMark v-if="row.part.druxt" />
+            <span
+              >{{ row.part.name
+              }}<small v-if="row.part.wrapper || row.part.drupal">{{
+                row.part.wrapper || row.part.drupal
+              }}</small></span
+            >
+          </button>
+        </li>
+      </ul>
     </div>
 
     <p v-if="failed" class="druxt-example-panel__note" role="status">
@@ -134,7 +156,8 @@
 
 <script>
 import { openFile, readFile } from '../files.js'
-import { askedFor } from '../inspector.js'
+import { askedFor, isSame, treeOf } from '../inspector.js'
+import DruxtExampleMark from '../mark.js'
 import copies from './copies.js'
 import DruxtExamplePanel from './Panel.vue'
 import DruxtExampleRaw from './Raw.vue'
@@ -155,9 +178,19 @@ const WORDS = {
 export default {
   name: 'DruxtExampleCode',
 
-  components: { DruxtExamplePanel, DruxtExampleRaw, DruxtExampleSource },
+  components: {
+    DruxtExampleMark,
+    DruxtExamplePanel,
+    DruxtExampleRaw,
+    DruxtExampleSource,
+  },
 
   mixins: [copies],
+
+  props: {
+    /** What `createInspector` returned, which knows the page's other parts. */
+    inspector: { type: Object, default: null },
+  },
 
   data: () => ({
     failed: false,
@@ -165,6 +198,7 @@ export default {
     missing: false,
     source: '',
     tab: '',
+    tree: [],
   }),
 
   computed: {
@@ -178,11 +212,14 @@ export default {
     shows: ({ part, tools }) =>
       part.drupal ? tools.t(WORDS[part.kind], { what: part.drupal }) : '',
     raw: ({ part, tools }) => askedFor(part, tools.requests),
-    tabs: ({ part, raw }) =>
+    rows: ({ part, tree }) =>
+      tree.map((row) => ({ ...row, isHere: isSame(row.part, part) })),
+    tabs: ({ part, raw, tree }) =>
       [
         part.file && 'code',
         raw && 'raw',
         (part.options || []).length && 'names',
+        part.el && tree.length > 1 && 'tree',
       ].filter(Boolean),
     hasLinks: ({ part, tools }) =>
       !!(tools.link(part.file) || (tools.canOpen && part.file) || part.docs),
@@ -193,14 +230,25 @@ export default {
     'tools.selected'(part) {
       if (part) this.start()
     },
+    async tab(name) {
+      if (name !== 'tree') return
+      await this.$nextTick()
+      const [here] = this.$refs.here || []
+      if (here) here.scrollIntoView({ block: 'nearest' })
+    },
   },
 
   mounted() {
+    if (this.inspector)
+      this.stop = this.inspector.onChange(() => {
+        if (this.tab === 'tree') this.look()
+      })
     this.start()
   },
 
   // Back to what opened it, or where that has gone, to the bar.
   beforeDestroy() {
+    if (this.stop) this.stop()
     const seen = (el) => el && el.isConnected && el !== document.body
     const back = seen(this.before)
       ? this.before
@@ -220,11 +268,14 @@ export default {
       const { el, file } = this.part
       const { activeElement } = document
       if (!this.$el.contains(activeElement)) this.before = activeElement
-      this.tab = this.tabs[0] || ''
+      this.look()
+      // Whoever goes from part to part in the list stays in it.
+      const isInTree = this.tab === 'tree' && this.tabs.includes('tree')
+      if (!isInTree) this.tab = this.tabs[0] || ''
       Object.assign(this, { failed: false, missing: false, source: '' })
       this.isLeft = !!el && isRight(el)
-      if (el && isNarrow()) reveal(el)
-      this.$refs.panel.focus()
+      if (el && (isNarrow() || isInTree)) reveal(el)
+      if (!isInTree) this.$refs.panel.focus()
       if (!file) return
       let source = ''
       try {
@@ -235,6 +286,11 @@ export default {
       if (turn !== this.turnOf) return
       this.source = source
       this.missing = !source
+    },
+
+    /** Reads the page's parts again. */
+    look() {
+      this.tree = this.inspector ? treeOf(this.inspector.parts()) : []
     },
 
     turn(by) {

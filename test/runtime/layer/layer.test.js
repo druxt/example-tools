@@ -287,6 +287,33 @@ describe('Overlay', () => {
     expect(wrapper.emitted('show')).toHaveLength(2)
   })
 
+  test("marks what Druxt drew, and names it around one of the theme's", async () => {
+    const at = { left: 0, width: 600 }
+    const el = place({ ...at, top: 200, height: 400 })
+    const near = el.appendChild(place({ ...at, top: 210, height: 90 }))
+    const far = el.appendChild(place({ ...at, top: 400, height: 90 }))
+    const theme = { kind: 'component', druxt: false, quiet: true, drupal: '' }
+    const parts = [
+      partAt(el, { druxt: true, wrapper: 'druxt/menu/Default' }),
+      partAt(near, { ...theme, depth: 2, name: 'Near' }),
+      partAt(far, { ...theme, depth: 3, name: 'Far' }),
+    ]
+    const wrapper = draw(Overlay, createTools({}), {
+      propsData: { inspector: inspect(parts) },
+    })
+    await Vue.nextTick()
+    expect(wrapper.findAll('.is-druxt')).toHaveLength(1)
+    const button = (index) =>
+      wrapper.findAll('.druxt-example-part__box').at(index)
+    await button(2).trigger('focusin')
+    expect(names(wrapper)).toHaveLength(2)
+    expect(names(wrapper)[0]).toMatch(/^DruxtMenu\s+druxt\/menu\/Default$/)
+    expect(wrapper.find('.is-around').classes('is-druxt')).toBe(true)
+    // There is no room for both names here.
+    await button(1).trigger('focusin')
+    expect(names(wrapper)).toEqual(['Near'])
+  })
+
   test('forgets the focus of a part that has scrolled out of the page', async () => {
     const { card, inspector } = two()
     const wrapper = draw(Overlay, createTools({}), { propsData: { inspector } })
@@ -487,6 +514,73 @@ describe('Code', () => {
     expect(wrapper.find('.druxt-example-source').text()).toBe('const a = 2')
   })
 
+  test('goes from part to part of the page in its list', async () => {
+    const outer = place()
+    const inner = outer.appendChild(place())
+    const parts = [
+      partAt(outer, { depth: 0, druxt: true, wrapper: 'druxt/menu/Default' }),
+      partAt(inner, { depth: 1, kind: 'component', name: 'Card', drupal: '' }),
+    ]
+    const inspector = inspect(parts)
+    const tools = createTools({})
+    tools.show(parts[0])
+    const wrapper = draw(Code, tools, { propsData: { inspector } })
+    await settle()
+    expect(tabs(wrapper)).toEqual(['Code', 'Page'])
+    inspector.change()
+    window.HTMLElement.prototype.scrollIntoView = jest.fn()
+    await wrapper.find('#druxt-example-tab-tree').trigger('click')
+    await settle()
+    const rows = () => wrapper.findAll('.druxt-example-tree button')
+    const here = () => wrapper.find('[aria-current="true"]').text()
+    expect(rows()).toHaveLength(2)
+    expect(rows().at(0).text()).toMatch(/^DruxtMenu\s*druxt\/menu\/Default$/)
+    expect(rows().at(0).classes('is-druxt')).toBe(true)
+    expect(here()).toContain('DruxtMenu')
+
+    rows().at(1).element.focus()
+    await rows().at(1).trigger('click')
+    expect(wrapper.emitted('show')[0][0]).toBe(parts[1])
+    tools.show(parts[1])
+    await settle()
+    expect(here()).toBe('Card')
+    expect(inner.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+    expect(document.activeElement).toBe(rows().at(1).element)
+
+    parts.push(partAt(place(), { depth: 2 }))
+    inspector.change()
+    await settle()
+    expect(rows()).toHaveLength(3)
+    wrapper.destroy()
+    expect(inspector.stopped).toHaveBeenCalled()
+  })
+
+  test('folds an element of the code, and opens it again', async () => {
+    serve({ text: '<div>\n  <p>\n    a\n  </p>\n</div>\n' })
+    const { tools, wrapper } = await show(FILE)
+    const numbers = () =>
+      wrapper
+        .findAll('.druxt-example-source li')
+        .wrappers.map((one) => one.attributes('data-line'))
+    const folds = () => wrapper.findAll('.druxt-example-source__fold')
+    expect(numbers()).toEqual(['1', '2', '3', '4', '5'])
+    expect(folds()).toHaveLength(2)
+    expect(folds().at(1).attributes('aria-label')).toBe('Lines 2 to 4')
+    await folds().at(1).trigger('click')
+    expect(numbers()).toEqual(['1', '2', '5'])
+    expect(folds().at(1).attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('.druxt-example-source').text()).toContain('<p> … </p>')
+    await folds().at(1).trigger('click')
+    expect(numbers()).toHaveLength(5)
+    await folds().at(0).trigger('click')
+    expect(numbers()).toEqual(['1'])
+    // The next file starts open.
+    serve({ text: '<b>\n</b>\n' })
+    tools.show('components/Other.vue')
+    await settle()
+    expect(numbers()).toEqual(['1', '2'])
+  })
+
   test('copies the path of its file', async () => {
     const writeText = jest.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', {
@@ -556,7 +650,12 @@ describe('Code', () => {
 
 describe('Source', () => {
   test('numbers its lines, and goes to the one it is asked for', async () => {
-    const propsData = { source: 'a\n\n<h3>\n', file: 'A.vue', label: 'Code' }
+    const propsData = {
+      source: 'a\n\n<h3>\n',
+      file: 'A.vue',
+      label: 'Code',
+      t: () => '',
+    }
     const wrapper = draw(Source, createTools({}), { propsData })
     expect(wrapper.findAll('li')).toHaveLength(3)
     expect(wrapper.find('.is-marked').exists()).toBe(false)

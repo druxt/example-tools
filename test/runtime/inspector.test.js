@@ -7,8 +7,10 @@ import {
   KINDS,
   createInspector,
   describe as describePart,
+  isSame,
   layout,
   partAround,
+  treeOf,
 } from '../../src/runtime/inspector'
 
 const part = (name, data = {}, more = {}) =>
@@ -102,12 +104,25 @@ describe('describe', () => {
     const own = { $options: { __exampleFile: 'components/uk/Card.vue' } }
     expect(describePart(own)).toEqual({
       kind: 'component',
+      druxt: false,
       name: 'uk/Card',
       drupal: '',
       file: 'components/uk/Card.vue',
       quiet: true,
     })
     expect(describePart({ $options: { name: 'NuxtLink' } })).toBeNull()
+  })
+
+  test("says which are Druxt's: its modules, and what draws them", () => {
+    const file = 'components/druxt/menu/Default.vue'
+    const drawn = { $options: { __exampleFile: file } }
+    expect(
+      part('DruxtMenu', {}, { $refs: { component: drawn } })
+    ).toMatchObject({ druxt: true, wrapper: 'druxt/menu/Default' })
+    expect(part('DruxtMenu')).toMatchObject({ druxt: true, wrapper: '' })
+    expect(describePart(drawn).druxt).toBe(true)
+    const own = { $options: { __exampleFile: 'components/druxt-like/A.vue' } }
+    expect(describePart(own).druxt).toBe(false)
   })
 })
 
@@ -302,6 +317,46 @@ describe('askedFor, with names that start alike', () => {
   })
 })
 
+describe('treeOf', () => {
+  const parts = (els) =>
+    els.map(([el, more], depth) => ({ depth, el, kind: 'entity', ...more }))
+
+  test('has each part after what it is in, and how deep that is', () => {
+    const box = rect(0, 0, 9, 9)
+    const deep = element(box)
+    const inner = element(box, [deep])
+    const nothing = element(rect(0, 0, 0, 0))
+    const outer = element(box, [inner, nothing])
+    const beside = element(box)
+    const all = parts([[outer], [inner], [inner], [deep], [nothing], [beside]])
+    expect(treeOf(all).map(({ level, part }) => [level, part.depth])).toEqual([
+      [0, 0],
+      [1, 1],
+      // Two that draw the same element: the second is in the first.
+      [2, 2],
+      [3, 3],
+      [0, 5],
+    ])
+  })
+
+  test('leaves out a word of what another draws', () => {
+    const word = document.createElement('a')
+    word.getBoundingClientRect = () => rect(0, 0, 9, 9)
+    const outer = element(rect(0, 0, 9, 9), [word])
+    const own = { kind: 'component' }
+    expect(treeOf(parts([[outer], [word, own]]))).toHaveLength(1)
+    expect(treeOf(parts([[word, own]]))).toHaveLength(1)
+  })
+})
+
+test('isSame knows a part from one answer in the next', () => {
+  const el = element(rect(0, 0, 1, 1))
+  expect(isSame({ el, depth: 1 }, { el, depth: 1, around: {} })).toBe(true)
+  expect(isSame({ el, depth: 1 }, { el, depth: 2 })).toBe(false)
+  expect(isSame(null, { el, depth: 1 })).toBe(false)
+  expect(isSame({ el, depth: 1 }, null)).toBe(false)
+})
+
 describe('partAround', () => {
   test('is the nearest part that has the other in it', () => {
     const inner = element(rect(0, 0, 1, 1))
@@ -484,4 +539,33 @@ describe('layout', () => {
       layout([outer, inner], { chosen }).map((group) => group.chosen)
     ).toEqual([true, false])
   })
+})
+
+test("layout names the Druxt part that a component of the theme's is in", () => {
+  const card = element(rect(10, 60, 50, 20))
+  const menu = element(rect(10, 50, 200, 100), [card])
+  const region = element(rect(0, 0, 400, 300), [menu])
+  const alone = element(rect(0, 400, 50, 50))
+  const theme = { kind: 'component', name: 'Card', druxt: false, quiet: true }
+  const druxt = { kind: 'menu', name: 'DruxtMenu', druxt: true, quiet: false }
+  const groups = layout(
+    [
+      { ...druxt, depth: 0, el: region },
+      { ...druxt, depth: 1, el: menu },
+      { ...theme, depth: 2, el: card },
+      { ...theme, depth: 3, el: alone },
+    ],
+    { width: 1000, height: 800 }
+  )
+  const [outer, inner, own, other] = [region, menu, card, alone].map((el) =>
+    groups.find(({ parts }) => parts[0].el === el)
+  )
+  expect(groups.map((one) => one.druxt)).toEqual(
+    groups.map(({ parts }) => parts[0].druxt)
+  )
+  expect(own.within).toBe(inner.key)
+  expect(other.within).toBeNull()
+  expect([outer.within, inner.within]).toEqual([null, null])
+  // The corners go outside a part, as far as the page does.
+  expect([outer.room, inner.room]).toEqual([0, 5])
 })

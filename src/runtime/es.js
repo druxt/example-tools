@@ -62,7 +62,9 @@ export default {
   namesIntro:
     'Druxt busca estos componentes en orden y usa el primero que existe. Añade uno más arriba en la lista para cambiar solo esta parte.',
   used: 'en uso',
+  tree: 'Página',
   sourceCode: 'Código fuente',
+  fold: 'Líneas {from} a {to}',
   noSource: 'Este sitio no tiene el código del archivo.',
   ownDrawing:
     'Druxt dibujó esto por sí mismo. Para dibujarlo de otra forma, añade un componente con uno de los nombres que probó.',
