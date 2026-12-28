@@ -1,5 +1,9 @@
+import { readFileSync } from 'fs'
 import { join, resolve } from 'path'
+import { badge } from './server/badge'
 import { colorStyles, faintColors } from './server/colors'
+import { copyFiles, opener, reader } from './server/files'
+import { OPEN, SOURCE } from './runtime/files'
 import { KEY, NO_NOTES } from './runtime/keys'
 
 // Hides the notes before the page draws, for a visitor who had them hidden.
@@ -7,6 +11,12 @@ const beforeDrawing = (shown) =>
   `try{var k=JSON.parse(localStorage.getItem('${KEY}')||'{}');` +
   `if((typeof k.notes=='boolean'?k.notes:${shown})===false)` +
   `document.documentElement.classList.add('${NO_NOTES}')}catch(e){}`
+
+/** The files that the steps name, when the steps are in a JSON file. */
+const filesOf = (steps) => {
+  if (!steps.endsWith('.json')) return []
+  return JSON.parse(readFileSync(steps, 'utf8')).map(({ file }) => file || '')
+}
 
 /**
  * Nuxt 2 module: what every Druxt example has around it, set up by the
@@ -100,6 +110,9 @@ const DruxtExampleModule = function (moduleOptions = {}) {
     },
   })
 
+  // The start-up scripts need this with the tools turned off, too.
+  if (site.dev) badge(nuxt)
+
   if (!enabled) return
 
   if (options.css) {
@@ -140,6 +153,37 @@ const DruxtExampleModule = function (moduleOptions = {}) {
     'druxt-example': ['innerHTML'],
     'druxt-example-colors': ['cssText'],
     'druxt-example-sticky': ['cssText'],
+  }
+
+  // Each of the example's components says which file it is in.
+  this.extendBuild((config) => {
+    config.module.rules.push({
+      test: /\.vue$/,
+      include: site.srcDir,
+      exclude: [/node_modules/, __dirname],
+      enforce: 'post',
+      loader: resolve(__dirname, '../loader.js'),
+      options: { root: site.srcDir },
+    })
+  })
+
+  if (options.code) {
+    this.addServerMiddleware({
+      path: `/${SOURCE}`,
+      handler: reader(site.srcDir),
+    })
+    nuxt.hook('generate:done', ({ distPath }) => {
+      copyFiles(site.srcDir, join(distPath, SOURCE), [
+        ...(Array.isArray(options.code) ? options.code : []),
+        ...filesOf(file(options.steps, 'no-steps.js')),
+      ])
+    })
+  }
+
+  // While the site runs for editing, its server can open a file in the
+  // editor. A built site has no editor to open.
+  if (site.dev) {
+    this.addServerMiddleware({ path: `/${OPEN}`, handler: opener(site.srcDir) })
   }
 }
 

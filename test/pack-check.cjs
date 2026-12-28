@@ -9,17 +9,30 @@ const { join } = require('node:path')
 
 const loaded = require('@druxt/example-tools')
 
-const site = { build: {}, druxtExample: { colors: { bar: '#123' } } }
+const site = {
+  build: {},
+  srcDir: '/site',
+  druxtExample: { colors: { bar: '#123' } },
+}
 const dirs = []
+const rules = []
 let plugin
 const nuxt = {
   hook: (name, fn) => name === 'components:dirs' && fn(dirs),
   resolver: { resolvePath: (path) => path },
 }
-const addPlugin = (one) => (plugin = one)
-;(loaded.default || loaded).call({ nuxt, options: site, addPlugin })
+;(loaded.default || loaded).call({
+  nuxt,
+  options: site,
+  addPlugin: (one) => (plugin = one),
+  addServerMiddleware: () => {},
+  extendBuild: (extend) => extend({ module: { rules } }),
+})
 
 assert.match(site.head.style[0].cssText, /--druxt-example-bar:#123/)
+
+// The loader is CommonJS, and webpack loads it by its path.
+assert.equal(typeof require(rules[0].loader), 'function')
 
 // Every file that the module hands to Nuxt, and each one that those import.
 const { runtime } = plugin.options

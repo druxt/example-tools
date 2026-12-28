@@ -1,12 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@2/schema.json",
   "entry": [
+    "loader.js",
     "src/index.js",
     "src/start/index.mjs",
     "scripts/*.mjs",
     "test/**/*.test.js"
   ],
-  "project": ["src/**/*.{js,mjs,vue}", "scripts/**/*.mjs"],
+  "project": ["loader.js", "src/**/*.{js,mjs,vue}", "scripts/**/*.mjs"],
   "ignoreDependencies": [
     // Invoked by name from .gitlab-ci.yml and .github/workflows, never
     // imported. knip does not parse pipeline YAML.

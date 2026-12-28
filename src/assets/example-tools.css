@@ -852,6 +852,10 @@
 .druxt-example-part__label--inside {
   border-radius: 0 0 6px 0;
 }
+/* Wider than its part: not a tab on it, and so round all the way. */
+.druxt-example-part__label--loose {
+  border-radius: 6px;
+}
 [data-druxt-example='layer'] .druxt-example-part__name {
   padding: 0 9px;
   border-radius: 0;
@@ -1049,6 +1053,10 @@
     height: 82%;
     max-height: none;
     border-radius: 18px 18px 0 0;
+  }
+  /* Room for the end of the page to come out from under an open one. */
+  html:has(.druxt-example-has-panel) body {
+    padding-bottom: 82vh;
   }
 }
 

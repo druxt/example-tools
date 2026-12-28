@@ -1,0 +1,465 @@
+// cspell:ignore Bmenu
+import 'regenerator-runtime/runtime'
+import Vue from 'vue'
+import {
+  askedFor,
+  boxOf,
+  KINDS,
+  createInspector,
+  describe as describePart,
+  layout,
+  partAround,
+} from '../../src/runtime/inspector'
+
+const part = (name, data = {}, more = {}) =>
+  describePart({ $options: { name }, ...data, ...more })
+
+describe('describe', () => {
+  test.each([
+    ['DruxtRouter', { $route: { path: '/news' } }, 'router', '/news'],
+    ['DruxtRouter', { path: '/en' }, 'router', '/en'],
+    ['DruxtRouter', {}, 'router', ''],
+    ['DruxtBlockRegion', { name: 'header' }, 'region', 'header'],
+    ['DruxtMenu', { name: 'main' }, 'menu', 'main'],
+    ['DruxtMenu', {}, 'menu', ''],
+    [
+      'DruxtView',
+      { viewId: 'recipes', displayId: 'page_1' },
+      'view',
+      'recipes page_1',
+    ],
+    [
+      'DruxtEntity',
+      { type: 'node--page', mode: 'full' },
+      'entity',
+      'node--page full',
+    ],
+    ['DruxtEntityForm', { type: 'user--user' }, 'form', 'user--user'],
+    [
+      'DruxtField',
+      { schema: { id: 'title', type: 'string' } },
+      'field',
+      'title string',
+    ],
+    ['DruxtField', {}, 'field', ''],
+    [
+      'DruxtBlock',
+      {
+        block: {
+          attributes: { drupal_internal__id: 'umami_logo', plugin: 'logo' },
+        },
+      },
+      'block',
+      'umami_logo logo',
+    ],
+    ['DruxtBreadcrumb', {}, 'block', ''],
+  ])('names what a %s shows of Drupal: %j', (name, data, kind, drupal) => {
+    expect(part(name, data)).toMatchObject({ name, kind, drupal })
+  })
+
+  test('has the file that drew it, the names looked for, and what Drupal sent', () => {
+    const drawn = { $options: { __exampleFile: 'components/Page.vue' } }
+    const found = part(
+      'DruxtEntity',
+      { type: 'node--page', uuid: 'abc' },
+      {
+        component: {
+          is: 'DruxtEntityNodePage',
+          options: ['DruxtEntityNodePageFull', 'DruxtEntityNodePage'],
+        },
+        $refs: { component: drawn },
+      }
+    )
+    expect(found).toMatchObject({
+      drawn: 'DruxtEntityNodePage',
+      options: ['DruxtEntityNodePageFull', 'DruxtEntityNodePage'],
+      file: 'components/Page.vue',
+      asks: [['/node/page/abc']],
+      docs: 'entity',
+      quiet: false,
+    })
+    // Druxt's own wrapper is not a component of the example.
+    expect(
+      part('DruxtMenu', {}, { component: { is: 'DruxtWrapper' } })
+    ).toMatchObject({ drawn: '', options: [], file: '' })
+  })
+
+  test('has a page of the documentation for each Druxt module', () => {
+    for (const { docs } of Object.values(KINDS)) {
+      expect(docs).toMatch(/^[a-z]+$/)
+    }
+  })
+
+  test('is quiet about media, files and fields', () => {
+    const quiet = (name, data) => part(name, data).quiet
+    expect(quiet('DruxtEntity', { type: 'media--image' })).toBe(true)
+    expect(quiet('DruxtEntity', { type: 'file--file' })).toBe(true)
+    expect(quiet('DruxtField')).toBe(true)
+    expect(quiet('DruxtMenu')).toBe(false)
+  })
+
+  test("has the example's own components by their files, and no other", () => {
+    const own = { $options: { __exampleFile: 'components/uk/Card.vue' } }
+    expect(describePart(own)).toEqual({
+      kind: 'component',
+      name: 'uk/Card',
+      drupal: '',
+      file: 'components/uk/Card.vue',
+      quiet: true,
+    })
+    expect(describePart({ $options: { name: 'NuxtLink' } })).toBeNull()
+  })
+})
+
+const rect = (left, top, width, height) => ({ left, top, width, height })
+const element = (box, children = []) => {
+  const el = document.createElement('div')
+  el.getBoundingClientRect = () => box
+  children.forEach((child) => el.appendChild(child))
+  return el
+}
+
+describe('boxOf', () => {
+  test("is the element's own, or the one around its children", () => {
+    const own = rect(1, 2, 3, 4)
+    expect(boxOf(element(own))).toBe(own)
+    const none = rect(0, 0, 0, 0)
+    expect(boxOf(element(none))).toBe(none)
+    expect(boxOf(element(none, [element(none)]))).toBe(none)
+    expect(
+      boxOf(
+        element(none, [
+          element(rect(10, 20, 30, 40)),
+          element(none),
+          element(rect(50, 10, 10, 10)),
+        ])
+      )
+    ).toEqual(rect(10, 10, 50, 50))
+  })
+})
+
+describe('createInspector', () => {
+  test('lists a component before the one that draws all of it', () => {
+    const App = Vue.extend()
+    const inspector = createInspector(App)
+    const Inner = App.extend({
+      __exampleFile: 'components/Inner.vue',
+      render: (h) => h('p'),
+    })
+    const Outer = App.extend({
+      __exampleFile: 'components/Outer.vue',
+      render: (h) => h(Inner),
+    })
+    const app = new App({ render: (h) => h(Outer) })
+    document.body.appendChild(app.$mount().$el)
+    expect(inspector.parts().map(({ file }) => file)).toEqual([
+      'components/Outer.vue',
+      'components/Inner.vue',
+    ])
+    app.$destroy()
+  })
+
+  test('lists the parts on the page, and says when they change', async () => {
+    const App = Vue.extend()
+    const inspector = createInspector(App)
+    const changed = jest.fn()
+    const stop = inspector.onChange(changed)
+
+    const Drawn = App.extend({
+      __exampleFile: 'components/druxt/Menu.vue',
+      render: (h) => h('ul'),
+    })
+    const Menu = App.extend({
+      name: 'DruxtMenu',
+      data: () => ({ name: 'main', n: 0 }),
+      render(h) {
+        return h('nav', { attrs: { n: this.n } }, [
+          h(Drawn, { ref: 'component' }),
+        ])
+      },
+    })
+    const Card = App.extend({
+      __exampleFile: 'components/Card.vue',
+      render: (h) => h('article'),
+    })
+    // The tools' own part of the page, which is not the example's.
+    const Own = App.extend({
+      name: 'DruxtMenu',
+      render: (h) => h('div', { attrs: { 'data-druxt-example': 'bar' } }),
+    })
+    const Empty = App.extend({ name: 'DruxtBlock', render: (h) => h() })
+    const app = new App({
+      data: () => ({ menu: true }),
+      render(h) {
+        return h('main', [
+          h(Card),
+          this.menu ? h(Menu, { ref: 'menu' }) : null,
+          h(Own),
+          h(Empty),
+        ])
+      },
+    })
+    const place = document.body.appendChild(document.createElement('div'))
+    app.$mount(place)
+
+    expect(
+      inspector.parts().map(({ name, file, el }) => [name, file, el.tagName])
+    ).toEqual([
+      ['Card', 'components/Card.vue', 'ARTICLE'],
+      // The file that draws the menu is the menu's, not another part.
+      ['DruxtMenu', 'components/druxt/Menu.vue', 'NAV'],
+    ])
+
+    changed.mockClear()
+    app.$refs.menu.n = 1
+    await Vue.nextTick()
+    expect(changed).toHaveBeenCalledTimes(1)
+    app.menu = false
+    await Vue.nextTick()
+    expect(changed.mock.calls.length).toBeGreaterThan(1)
+    expect(inspector.parts()).toHaveLength(1)
+
+    changed.mockClear()
+    stop()
+    app.$destroy()
+    expect(changed).not.toHaveBeenCalled()
+    expect(inspector.parts()).toEqual([])
+    app.$el.remove()
+  })
+})
+
+const log = (...urls) => urls.map((url) => ({ method: 'GET', url }))
+const asked = (name, data, urls = []) =>
+  askedFor(part(name, data), log(...urls))
+
+describe('askedFor', () => {
+  test('is the latest request the page made for the part', () => {
+    const page = '/jsonapi/node/page/abc'
+    const entity = { type: 'node--page', uuid: 'abc' }
+    const urls = [`${page}?include=uid`, `${page}?include=field_image`, '/x']
+    expect(asked('DruxtEntity', entity, urls)).toBe(urls[1])
+    // An entity always has an address of its own.
+    expect(asked('DruxtEntity', entity)).toBe(page)
+    expect(asked('DruxtEntity', { type: 'node--page' })).toBe('')
+    expect(
+      askedFor(part('DruxtEntity', entity), [{ method: 'POST', url: urls[0] }])
+    ).toBe(page)
+    // One to another address is not one to ask Drupal for.
+    const elsewhere = { elsewhere: true, method: 'GET', url: urls[0] }
+    expect(askedFor(part('DruxtEntity', entity), [elsewhere])).toBe(page)
+    expect(askedFor(part('DruxtMenu', { name: 'main' }))).toBe('')
+  })
+
+  test.each([
+    ['DruxtMenu', { name: 'main' }, '/jsonapi/menu_items/main'],
+    [
+      'DruxtMenu',
+      { name: 'main' },
+      '/jsonapi/menu_link_content/menu_link_content?filter%5Bmenu_name%5D=main',
+    ],
+    [
+      'DruxtView',
+      { viewId: 'recipes', displayId: 'page_1' },
+      '/jsonapi/views/recipes/page_1?page=1',
+    ],
+    ['DruxtBlockRegion', { name: 'header' }, '/jsonapi/block/block?r=header'],
+    ['DruxtBlock', { uuid: 'abc' }, '/jsonapi/block/block/abc'],
+  ])('knows how a %s with %j asks', (name, data, url) => {
+    expect(asked(name, data, [url, '/jsonapi/other/%E0%A4%A'])).toBe(url)
+  })
+})
+
+describe('askedFor, with names that start alike', () => {
+  test.each([
+    ['DruxtMenu', { name: 'main' }, '/jsonapi/menu_items/main_extra'],
+    [
+      'DruxtMenu',
+      { name: 'main' },
+      '/jsonapi/menu_link_content/menu_link_content?filter[menu_name]=main-2',
+    ],
+    [
+      'DruxtBlockRegion',
+      { name: 'header' },
+      '/jsonapi/block/block?r=header_top',
+    ],
+    [
+      'DruxtBlockRegion',
+      { name: 'header' },
+      '/jsonapi/block/block?r=sub_header',
+    ],
+    [
+      'DruxtView',
+      { viewId: 'recipes', displayId: 'page_1' },
+      '/jsonapi/views/recipes/page_10',
+    ],
+  ])('does not take another for %s with %j', (name, data, url) => {
+    expect(asked(name, data, [url])).toBe('')
+  })
+
+  test('finds the whole name after one that starts with it', () => {
+    const url = '/jsonapi/block/block?a=header_top&r=header'
+    expect(asked('DruxtBlockRegion', { name: 'header' }, [url])).toBe(url)
+  })
+})
+
+describe('partAround', () => {
+  test('is the nearest part that has the other in it', () => {
+    const inner = element(rect(0, 0, 1, 1))
+    const middle = element(rect(0, 0, 2, 2), [inner])
+    const beside = element(rect(0, 0, 2, 2))
+    const outer = element(rect(0, 0, 3, 3), [beside, middle])
+    const parts = [outer, beside, middle, inner].map((el, depth) => ({
+      depth,
+      el,
+    }))
+    expect(partAround(parts[3], parts)).toBe(parts[2])
+    expect(partAround(parts[2], parts)).toBe(parts[0])
+    expect(partAround(parts[0], parts)).toBeNull()
+    expect(partAround({ el: inner, depth: 9 }, parts)).toBeNull()
+  })
+})
+
+describe('layout', () => {
+  const at = (box, more = {}, children) => ({
+    depth: 0,
+    kind: 'entity',
+    quiet: false,
+    ...more,
+    el: element(box, children),
+  })
+  const labels = (boxes, view) =>
+    layout(
+      boxes.map((box) => at(box)),
+      view
+    ).map(({ label }) => label)
+
+  test('puts a label above its part, where that can be seen', () => {
+    expect(labels([rect(40, 300, 100, 100)], { bar: 52 })).toEqual([
+      { left: 40, loose: false, place: 'above', top: 274 },
+    ])
+  })
+
+  test('puts it below a short part under the bar, and in a tall one', () => {
+    const boxes = [rect(-5, 60, 100, 40), rect(0, 60, 100, 400)]
+    expect(labels(boxes, { bar: 52 })).toEqual([
+      { left: 0, loose: false, place: 'below', top: 100 },
+      { left: 0, loose: false, place: 'inside', top: 60 },
+    ])
+    // It stays with what shows of the part as the page scrolls.
+    expect(labels([rect(0, -200, 100, 900)], { bar: 52, y: 500 })).toEqual([
+      { left: 0, loose: false, place: 'inside', top: 552 },
+    ])
+  })
+
+  test('stands a label wider than its part beside it', () => {
+    const label = (box, view) =>
+      layout([at(box, { name: 'paragraphs/Navigation' })], view)[0].label
+    const names = 21 * 8 + 19
+    const view = { bar: 52 }
+    // As wide as its name, it is a tab still.
+    expect(label(rect(40, 300, names, 30), view)).toMatchObject({
+      loose: false,
+      top: 274,
+    })
+    expect(label(rect(40, 300, names - 1, 30), view)).toMatchObject({
+      loose: true,
+      place: 'above',
+      top: 270,
+    })
+    expect(label(rect(40, 60, 100, 30), view)).toMatchObject({
+      loose: true,
+      place: 'below',
+      top: 94,
+    })
+    // With no room for the gap under the bar, it goes below too.
+    expect(label(rect(40, 80, 100, 30), view).place).toBe('below')
+    expect(label(rect(40, 60, 100, 400), view)).toMatchObject({
+      loose: true,
+      place: 'inside',
+      top: 64,
+    })
+  })
+
+  test('keeps a label in the page', () => {
+    const name = 'paragraphs/Navigation'
+    const side = (box, width) => {
+      const [{ label }] = layout([at(box, { name })], { width })
+      return [label.left, label.right]
+    }
+    expect(side(rect(1100, 300, 100, 30), 1300)).toEqual([1100, undefined])
+    // To the part's right side, where the page ends too soon.
+    expect(side(rect(1200, 300, 80, 30), 1300)).toEqual([undefined, 20])
+    // The name is 187 wide, and neither side of the part has that.
+    expect(side(rect(150, 300, 20, 30), 320)).toEqual([133, undefined])
+    expect(side(rect(20, 300, 20, 30), 160)).toEqual([0, undefined])
+  })
+
+  test('keeps a label in the window of a page scrolled across', () => {
+    const name = 'paragraphs/Navigation'
+    const side = (box) => {
+      const [{ label }] = layout([at(box, { name })], { width: 1300, x: 500 })
+      return [label.left, label.right]
+    }
+    // `layout` is given the box in the window, and answers for the page.
+    expect(side(rect(100, 300, 100, 30))).toEqual([600, undefined])
+    expect(side(rect(-50, 300, 100, 30))).toEqual([500, undefined])
+    expect(side(rect(1200, 300, 80, 30))).toEqual([undefined, -480])
+  })
+
+  test('leaves out a part with no size', () => {
+    expect(layout([at(rect(0, 0, 0, 0))])).toEqual([])
+  })
+
+  test('leaves out a component that is a word of another', () => {
+    const link = document.createElement('a')
+    link.getBoundingClientRect = () => rect(5, 205, 30, 10)
+    const card = at(
+      rect(0, 200, 100, 100),
+      { kind: 'component', quiet: true },
+      [link]
+    )
+    const inner = { depth: 1, el: link, kind: 'component', quiet: true }
+    const [group, ...rest] = layout([card, inner], { over: link })
+    expect(rest).toEqual([])
+    expect(group).toMatchObject({ active: true, main: card })
+    // One on its own, or of Drupal's, is a part like any other.
+    expect(layout([inner])).toHaveLength(1)
+    expect(layout([card, { ...inner, kind: 'field' }])).toHaveLength(2)
+  })
+
+  test('has parts with the same box as one, with the one to name', () => {
+    const inner = at(rect(0, 201, 100, 100))
+    const outer = at(
+      rect(0, 200, 100, 100),
+      { kind: 'component', quiet: true },
+      [inner.el]
+    )
+    const corner = at(rect(1, 201, 50, 50))
+    const groups = layout([outer, inner, corner])
+    expect(groups.map(({ main, parts }) => [main, parts.length])).toEqual([
+      [inner, 2],
+      [corner, 1],
+    ])
+  })
+
+  test("names the page's entity before the router that drew it", () => {
+    const inner = at(rect(0, 200, 100, 100))
+    const outer = at(rect(0, 200, 100, 100), { kind: 'router' }, [inner.el])
+    expect(layout([outer, inner])[0].main).toBe(inner)
+    expect(layout([outer])[0].main).toBe(outer)
+  })
+
+  test('marks the innermost part under the pointer, and the chosen one', () => {
+    const inner = at(rect(10, 220, 20, 20), { kind: 'field', quiet: true })
+    const outer = at(rect(0, 200, 100, 100), {}, [inner.el])
+    const active = (over) =>
+      layout([outer, inner], { over }).map((group) => group.active)
+    expect(active(inner.el)).toEqual([false, true])
+    expect(active(outer.el)).toEqual([true, false])
+    expect(active(document.body)).toEqual([false, false])
+    const chosen = { ...outer }
+    expect(
+      layout([outer, inner], { chosen }).map((group) => group.chosen)
+    ).toEqual([true, false])
+  })
+})

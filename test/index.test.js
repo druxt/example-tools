@@ -1,14 +1,29 @@
-import { readFileSync } from 'fs'
-import { resolve } from 'path'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'fs'
+import { tmpdir } from 'os'
+import { dirname, join, resolve } from 'path'
 import NuxtModule from '../src/index.js'
 
 /** Runs the module in a stand-in for Nuxt that records what it adds. */
 const install = (options = {}, moduleOptions) => {
   const hooks = {}
   const added = { plugins: [], middleware: [], rules: [] }
+  const site = {
+    build: { transpile: [] },
+    css: [],
+    srcDir: '/site',
+    ...options,
+  }
   const container = {
-    options: { build: { transpile: [] }, css: [], srcDir: '/site', ...options },
+    options: site,
     nuxt: {
+      options: site,
       hook: (name, fn) => (hooks[name] = fn),
       resolver: { resolvePath: (p) => resolve('/site', p.replace('~/', '')) },
     },
@@ -19,6 +34,8 @@ const install = (options = {}, moduleOptions) => {
   NuxtModule.call(container, moduleOptions)
   return { ...added, container, hooks, site: container.options }
 }
+
+const paths = ({ middleware }) => middleware.map(({ path }) => path)
 
 describe('@druxt/example-tools module', () => {
   test('gives the plugin its options, and the site the components and styles', () => {
@@ -153,6 +170,72 @@ describe('@druxt/example-tools module', () => {
     )
     expect(plugin).toContain(`import steps from ${JSON.stringify(steps)}`)
     expect(plugin).toContain(`${JSON.stringify(options.runtime).slice(0, -1)}/`)
+  })
+
+  test("names the file of each of the example's own components", () => {
+    const [rule] = install().rules
+    expect(rule).toMatchObject({
+      include: '/site',
+      enforce: 'post',
+      options: { root: '/site' },
+    })
+    expect(rule.loader).toBe(require.resolve('../loader'))
+  })
+
+  test('serves the code, and copies it beside a generated site', () => {
+    const { hooks, ...rest } = install()
+    expect(paths(rest)).toEqual(['/_example/source'])
+    const distPath = mkdtempSync(join(tmpdir(), 'example-dist-'))
+    try {
+      expect(() => hooks['generate:done']({ distPath })).not.toThrow()
+    } finally {
+      rmSync(distPath, { recursive: true, force: true })
+    }
+    // With the folders the example names, and the files of its steps.
+    const site = mkdtempSync(join(tmpdir(), 'example-site-'))
+    const write = (file, text = '') => {
+      mkdirSync(dirname(join(site, file)), { recursive: true })
+      writeFileSync(join(site, file), text)
+    }
+    try {
+      write('guide.json', '[{ "file": "own/step.js" }, { "title": "None" }]')
+      ;['own/step.js', 'own/other.js', 'countries/uk.js'].forEach((file) =>
+        write(file)
+      )
+      const more = install({
+        srcDir: site,
+        druxtExample: { code: ['countries'], steps: join(site, 'guide.json') },
+      })
+      expect(more.plugins[0].options.tools.code).toBe(true)
+      more.hooks['generate:done']({ distPath: join(site, 'dist') })
+      const has = (file) => existsSync(join(site, 'dist/_example/source', file))
+      expect(
+        ['own/step.js', 'own/other.js', 'countries/uk.js'].map(has)
+      ).toEqual([true, false, true])
+    } finally {
+      rmSync(site, { recursive: true, force: true })
+    }
+    const without = install({ druxtExample: { code: false } })
+    expect(paths(without)).toEqual([])
+    expect(without.hooks['generate:done']).toBeUndefined()
+  })
+
+  test('opens files in the editor while the site runs for editing', () => {
+    const dev = install({ dev: true })
+    expect(paths(dev)).toEqual(['/_example/source', '/_example/open'])
+    expect(dev.plugins[0].options.tools.canOpen).toBe(true)
+  })
+
+  test('answers the loading page, also when it is off', () => {
+    process.env.DRUXT_EXAMPLE_MARK = 'one'
+    try {
+      for (const druxtExample of [{}, false]) {
+        const { hooks } = install({ dev: true, druxtExample })
+        expect(hooks['render:setupMiddleware']).toBeInstanceOf(Function)
+      }
+    } finally {
+      delete process.env.DRUXT_EXAMPLE_MARK
+    }
   })
 
   test('leaves the site alone when it is off, with components that draw nothing', () => {
