@@ -53,8 +53,22 @@
         <DruxtExampleIcon :name="copyIcon(tools.path(part.file))" />
       </button>
     </div>
-    <p v-else class="druxt-example-panel__note">
-      <template v-if="part.slotOf">
+    <p v-if="!part.file || packageName" class="druxt-example-panel__note">
+      <template v-if="packageName || part.drawn">
+        {{ drawnBy }}
+        <template v-if="(part.options || []).indexOf(part.drawn) > 0">
+          {{ tools.t('drawOver') }}
+          <button
+            v-if="tab !== 'names'"
+            class="druxt-example-link"
+            type="button"
+            @click="goTo('names')"
+          >
+            {{ tools.t('names') }}
+          </button>
+        </template>
+      </template>
+      <template v-else-if="part.slotOf">
         {{ tools.t('slotDrawing', { name: titleOf(part.slotOf) }) }}
         <button
           class="druxt-example-link"
@@ -204,7 +218,7 @@
         ><DruxtExampleIcon name="open" />{{ tools.t('openOnGitHub') }}</a
       >
       <button
-        v-if="tools.canOpen && part.file"
+        v-if="canOpen"
         class="druxt-example-action"
         type="button"
         @click="open"
@@ -232,6 +246,7 @@
 import { openFile, readFile } from '../files.js'
 import { askedFor, isSame, treeOf } from '../inspector.js'
 import DruxtExampleMark from '../mark.js'
+import { packageOf } from '../packages.js'
 import copies from './copies.js'
 import DruxtExampleJson from './Json.vue'
 import DruxtExamplePanel from './Panel.vue'
@@ -317,8 +332,19 @@ export default {
           })
         )
       ),
-    hasLinks: ({ part, tools }) =>
-      !!(tools.link(part.file) || (tools.canOpen && part.file) || part.docs),
+    /** The Druxt package that has the file, which is not the example's. */
+    packageName: ({ part }) => packageOf(part.file),
+    canOpen: ({ packageName, part, tools }) =>
+      !!(tools.canOpen && part.file && !packageName),
+    drawnBy: ({ packageName, part, tools }) =>
+      packageName
+        ? tools.t('packageDrawing', {
+            name: part.drawn || part.file.split('/').pop(),
+            package: packageName,
+          })
+        : tools.t('drawnBy', { name: part.drawn }),
+    hasLinks: ({ canOpen, part, tools }) =>
+      !!(tools.link(part.file) || canOpen || part.docs),
   },
 
   watch: {

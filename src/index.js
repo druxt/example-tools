@@ -1,10 +1,11 @@
 import { readFileSync } from 'fs'
-import { join, resolve } from 'path'
+import { join, resolve, sep } from 'path'
 import { badge } from './server/badge'
 import { colorStyles, faintColors } from './server/colors'
 import { copyFiles, opener, reader } from './server/files'
 import { OPEN, SOURCE } from './runtime/files'
 import { KEY, NO_NOTES } from './runtime/keys'
+import { inPackages, packageOf } from './runtime/packages'
 
 // Hides the notes before the page draws, for a visitor who had them hidden.
 const beforeDrawing = (shown) =>
@@ -164,6 +165,14 @@ const DruxtExampleModule = function (moduleOptions = {}) {
       enforce: 'post',
       loader: resolve(__dirname, '../loader.js'),
       options: { root: site.srcDir },
+    })
+    // And each that a Druxt package has, which can draw a part of the page.
+    config.module.rules.push({
+      test: /\.vue$/,
+      include: (path) => !!packageOf(inPackages(path.split(sep).join('/'))),
+      enforce: 'post',
+      loader: resolve(__dirname, '../loader.js'),
+      options: { packages: true },
     })
   })
 

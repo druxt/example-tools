@@ -100,7 +100,11 @@ export const describe = (vm) => {
     }
   }
   const { is = '', options = [] } = vm.component || {}
-  const drawing = fileOf((vm.$refs || {}).component)
+  // The component Druxt picked to draw it, and where a package has that.
+  const drawn = is === 'DruxtWrapper' ? '' : is
+  const { component } = vm.$refs || {}
+  const drawing = fileOf(component)
+  const packaged = drawn && ((component || {}).$options || {}).__packageFile
   return {
     kind: meta.kind,
     druxt: true,
@@ -108,10 +112,10 @@ export const describe = (vm) => {
     // The example's own component that draws it, by its place in the site.
     wrapper: plainName(drawing),
     drupal: drupalName(vm, meta.kind),
-    // The component Druxt picked to draw it, and the names it looked for.
-    drawn: is === 'DruxtWrapper' ? '' : is,
+    drawn,
+    // The names it looked for.
     options,
-    file: drawing,
+    file: drawing || packaged || '',
     docs: meta.docs,
     asks: addresses(vm, meta.kind),
     quiet: meta.kind === 'field' || QUIET.test(vm.type || ''),

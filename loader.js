@@ -1,8 +1,8 @@
 const { relative, sep } = require('path')
 
 /**
- * A webpack loader that gives each of the example's own components the file
- * it is in, which the overlay shows. Vue keeps that in development alone.
+ * A webpack loader that gives each of the example's own components, and each
+ * that a Druxt package has, the file it is in, which the overlay shows. Vue keeps that in development alone.
  *
  * It runs on what vue-loader made of a component, which ends by exporting it.
  * Nuxt may have added the component's imports after that.
@@ -15,10 +15,14 @@ module.exports = function fileLoader(source) {
   // can't leave them out: webpack 4 skips one with a condition on the query
   // for every file that has none.
   if (this.resourceQuery) return source
-  const { root } = this.query
-  const file = relative(root, this.resourcePath).split(sep).join('/')
+  const { packages, root } = this.query
+  const path = this.resourcePath.split(sep).join('/')
+  // A package can be in the node_modules of a folder further up.
+  const [name, file] = packages
+    ? ['__packageFile', path.slice(path.lastIndexOf('/node_modules/') + 1)]
+    : ['__exampleFile', relative(root, this.resourcePath).split(sep).join('/')]
   return source.replace(
     /\nexport default component\.exports(?=\s|$)/,
-    `\ncomponent.options.__exampleFile = ${JSON.stringify(file)}$&`
+    `\ncomponent.options.${name} = ${JSON.stringify(file)}$&`
   )
 }

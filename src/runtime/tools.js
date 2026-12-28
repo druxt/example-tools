@@ -1,6 +1,7 @@
 import Vue from 'vue'
 import { EXAMPLES, examplesFor } from './examples.js'
 import { AWAY, KEY, NO_NOTES } from './keys.js'
+import { packageOf } from './packages.js'
 import { pathUnder, withoutEndSlash } from './slashes.js'
 import { inLanguage, mergeText, word } from './text.js'
 
@@ -241,7 +242,7 @@ export const createTools = (options = {}, vue = Vue) => {
 
   /** Where a file can be read in the repository, or nothing without one. */
   tools.link = (file) =>
-    tools.source && file
+    tools.source && file && !packageOf(file)
       ? `${tools.source}/blob/${tools.branch}/${tools.path(file)}`
       : ''
 

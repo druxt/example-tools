@@ -10,7 +10,8 @@ on it. The Druxt part around it has its name then too, where there is room.
 Pointing at a part, or moving the keyboard to it, outlines it and shows its name. A
 click chooses it and opens the code panel, on the other side of the window:
 
-- **Code** is the file that drew the part. The arrow beside a line folds the element
+- **Code** is the file that drew the part. For a component that comes with Druxt or one
+  of its modules, it is the package's own file, and the panel names the package. The arrow beside a line folds the element
   that starts there. An import of another of the site's files opens that file.
   A `<slot>` opens to the parts it renders on this page, and each goes to its own code.
   A name with a dotted line under it is one of the component's own: point at it, or
@@ -34,7 +35,8 @@ itself once **Open in the editor** has the file open, so the page can be seen.
 
 The site serves the text at `/_example/source/`. That is any `.vue`, `.js`, `.mjs`,
 `.ts`, `.json` or style file in the site's source folder, even one that isn't in the
-repository. It has no dotfile and nothing from `node_modules`. Keep a file with a
+repository. It has no dotfile. From `node_modules` it has the `.vue` files of Druxt's own
+packages and `@druxt-contrib`'s, and nothing else. Keep a file with a
 secret in it out of that folder, or set `code: false`, which serves none of it, shows no
 values and leaves the links.
 

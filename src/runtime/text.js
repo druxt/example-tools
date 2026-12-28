@@ -87,6 +87,10 @@ export const TEXT = {
     ownDrawing: 'Druxt drew this itself.',
     drawAnother:
       'To draw it another way, add a component with one of the names it tried.',
+    drawnBy: '{name} drew this.',
+    packageDrawing: '{name} is from the {package} package.',
+    drawOver:
+      'To draw it another way, add a component with a name higher up the list.',
     slotDrawing:
       '{name} draws this in its own template, so Druxt looked for no component.',
     inside: 'Inside {name}',

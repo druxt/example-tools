@@ -77,6 +77,10 @@ export default {
   ownDrawing: 'Druxt dibujó esto por sí mismo.',
   drawAnother:
     'Para dibujarlo de otra forma, añade un componente con uno de los nombres que probó.',
+  drawnBy: '{name} dibujó esto.',
+  packageDrawing: '{name} es del paquete {package}.',
+  drawOver:
+    'Para dibujarlo de otra forma, añade un componente con un nombre más arriba en la lista.',
   slotDrawing:
     '{name} dibuja esto en su propia plantilla, así que Druxt no buscó ningún componente.',
   inside: 'Dentro de {name}',

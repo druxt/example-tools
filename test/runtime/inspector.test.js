@@ -86,6 +86,22 @@ describe('describe', () => {
     ).toMatchObject({ drawn: '', options: [], file: '' })
   })
 
+  test('has the file of the package whose component drew it', () => {
+    const file = 'node_modules/@druxt-contrib/canvas/dist/components/Page.vue'
+    const drawnWith = (is) =>
+      part(
+        'DruxtEntity',
+        {},
+        {
+          component: { is, options: ['A', 'B'] },
+          $refs: { component: { $options: { __packageFile: file } } },
+        }
+      )
+    expect(drawnWith('B')).toMatchObject({ drawn: 'B', file, wrapper: '' })
+    // Druxt's own wrapper draws nothing of its own.
+    expect(drawnWith('DruxtWrapper')).toMatchObject({ drawn: '', file: '' })
+  })
+
   test('has a page of the documentation for each Druxt module', () => {
     for (const { docs } of Object.values(KINDS)) {
       expect(docs).toMatch(/^[a-z]+$/)
