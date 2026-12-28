@@ -157,6 +157,10 @@ export default {
           chosen: this.chosen,
         })
       )
+      // A browser says nothing as the button with the focus is taken away.
+      if (!this.groups.some(({ key }) => key === this.focused)) {
+        this.focused = null
+      }
     },
 
     isActive({ active, key }) {

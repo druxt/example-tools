@@ -130,6 +130,38 @@ test('scrub takes the credentials out of an answer, and leaves the rest', () => 
   })
 })
 
+test('scrub takes the login out of a link', () => {
+  expect(scrub('https://ana:p@ss.word@example.com/a?b=1')).toBe(
+    'https://example.com/a?b=1'
+  )
+  expect(scrub('<a href="//ana@example.com">me@example.com</a>')).toBe(
+    '<a href="//example.com">me@example.com</a>'
+  )
+  const inside = (address) => `/go?to=${encodeURIComponent(address)}&a=1`
+  const given = inside('https://ana:pass@example.com/')
+  expect(scrub(given)).toBe(inside('https://example.com/'))
+  expect(addressOf(given).request).toBe(inside('https://example.com/'))
+  // An address with one in its path has no login.
+  const page = 'https://example.com/@ana?mail=me@example.com'
+  expect(scrub(page)).toBe(page)
+})
+
+test('takes a login out of an address, and not what is around it', () => {
+  const secret =
+    '/jsonapi?next=https://example.com&password=user@end.example.com'
+  expect(scrub(secret)).toBe('/jsonapi?next=https://example.com&password=…')
+  const other = '/jsonapi?next=https://example.com&mail=me@example.org'
+  expect(scrub(other)).toBe(other)
+  const path = 'https://example.com/a//ana@example.org'
+  expect(scrub(path)).toBe(path)
+  expect(scrub('/jsonapi?next=//ana:p&ss@example.com&a=b@c')).toBe(
+    '/jsonapi?next=//example.com&a=b@c'
+  )
+  expect(scrub('Is it here? "https://ana:p&a=b@example.com"')).toBe(
+    'Is it here? "https://example.com"'
+  )
+})
+
 test('sizeOf is in the unit that suits', () => {
   expect([12, 51200, 2.34e6].map(sizeOf)).toEqual(['12 B', '51 KB', '2.3 MB'])
 })
@@ -235,4 +267,43 @@ describe('ask', () => {
       canOpen: true,
     })
   })
+})
+
+test('a credential goes by the same names in an address and in an answer', () => {
+  for (const name of ['pass', 'user_pass', 'accessKey', 'account[pass]']) {
+    const { href } = addressOf(`/jsonapi?${name}=hush&page=2`, {
+      page: 'https://example.com/',
+    })
+    expect(href).toBe('https://example.com/jsonapi?page=2')
+    expect(scrub(`/jsonapi?${name}=hush&b=1`)).toBe(`/jsonapi?${name}=…&b=1`)
+  }
+  expect(scrub({ pass: 'hush', accessKey: 'hush' })).toEqual({
+    pass: '…',
+    accessKey: '…',
+  })
+  // A name that only has one of them in a longer word is another thing.
+  expect(scrub('/jsonapi?bypass=1&compass=n')).toBe(
+    '/jsonapi?bypass=1&compass=n'
+  )
+  expect(scrub({ bypass: 'yes' })).toEqual({ bypass: 'yes' })
+})
+
+test('scrub takes no longer for each address the more there are', () => {
+  const count = 60000
+  const started = Date.now()
+  expect(scrub('https://a:b@example.com/a '.repeat(count))).toBe(
+    'https://example.com/a '.repeat(count)
+  )
+  // Well under a second. A search back from each took over ten.
+  expect(Date.now() - started).toBeLessThan(2000)
+})
+
+test('scrub sees where a query ends, with more than one address in a text', () => {
+  expect(
+    scrub(
+      '/a?next=//ana:p&ss@example.com&b=c@d "//ana:p&a=b@example.com" /b?to=//eve:x@example.com&c=d@e'
+    )
+  ).toBe(
+    '/a?next=//example.com&b=c@d "//example.com" /b?to=//example.com&c=d@e'
+  )
 })

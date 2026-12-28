@@ -442,6 +442,28 @@ describe('layout', () => {
     ])
   })
 
+  test("keeps each box inside the page's width, where a row scrolls", () => {
+    const row = [0, 300, 600].map((left) => at(rect(left, 200, 280, 100)))
+    const wide = at(rect(-20, 400, 900, 100))
+    expect(
+      layout([...row, wide], { width: 390 }).map(({ box }) => box)
+    ).toEqual([
+      { left: 0, top: 200, width: 280, height: 100 },
+      { left: 300, top: 200, width: 90, height: 100 },
+      { left: 0, top: 400, width: 390, height: 100 },
+    ])
+    // The row scrolls: the second is still the second.
+    const later = [-300, 0, 300].map((left) => at(rect(left, 200, 280, 100)))
+    const keys = (parts) => layout(parts, { width: 390 }).map(({ key }) => key)
+    expect([keys(row), keys(later)]).toEqual([
+      [0, 1],
+      [1, 2],
+    ])
+    // The page itself is scrolled across, by its own content.
+    const [{ box }] = layout([wide], { width: 390, x: 100 })
+    expect(box).toMatchObject({ left: 100, width: 390 })
+  })
+
   test("names the page's entity before the router that drew it", () => {
     const inner = at(rect(0, 200, 100, 100))
     const outer = at(rect(0, 200, 100, 100), { kind: 'router' }, [inner.el])

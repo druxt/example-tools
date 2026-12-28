@@ -127,12 +127,7 @@ export default {
       if (this.menu && this.menu !== target) this.shut()
       this.menu = target
       // The shade under a phone's menu starts where the bar ends.
-      if (this.tools.sticky === false) {
-        target.style.setProperty(
-          '--druxt-example-bar-height',
-          `${barBottom()}px`
-        )
-      }
+      target.style.setProperty('--druxt-example-bar-height', `${barBottom()}px`)
       const within = (el) => partsOf(target).some((part) => part.contains(el))
       this.away = (event) => {
         if (event.type === 'keydown') {
@@ -452,8 +447,9 @@ export default {
                       p.overlay,
                       'components',
                       'toggleOverlay',
-                      // The page is what to choose a part from.
-                      () => tools.overlay && back()
+                      // The page is what to choose a part from, and what
+                      // shows that the parts have gone.
+                      back
                     ),
                     h('hr'),
                   ]),

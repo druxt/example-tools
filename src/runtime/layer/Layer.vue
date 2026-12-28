@@ -61,8 +61,8 @@ export default {
   },
 
   // A bar that scrolls away takes its room with it, and the panels follow.
+  // The site or the window's height decides whether it does.
   mounted() {
-    if (this.tools.sticky) return
     this.follow = () =>
       this.$el.style.setProperty(
         '--druxt-example-bar-height',
@@ -74,7 +74,6 @@ export default {
   },
 
   beforeDestroy() {
-    if (!this.follow) return
     window.removeEventListener('scroll', this.follow)
     window.removeEventListener('resize', this.follow)
   },

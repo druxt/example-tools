@@ -106,6 +106,11 @@ beforeAll(() => (global.TextEncoder = TextEncoder))
 afterAll(() => delete global.TextEncoder)
 beforeEach(() => {
   window.innerWidth = 1280
+  // Which jsdom has as nothing, and the outlines stay inside it.
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    configurable: true,
+    value: 1280,
+  })
   get = jest.fn(async () => ({
     data: { data: { id: 'abc' } },
     status: 200,
@@ -215,7 +220,6 @@ describe('a bar that scrolls away', () => {
     expect(
       drawn({ sticky: false }).element.style.getPropertyValue(HEIGHT)
     ).toBe('0px')
-    expect(drawn({}).element.style.getPropertyValue(HEIGHT)).toBe('')
   })
 })
 
@@ -281,6 +285,24 @@ describe('Overlay', () => {
     expect(wrapper.find('.is-chosen').exists()).toBe(true)
     await wrapper.find('.druxt-example-part__name').trigger('click')
     expect(wrapper.emitted('show')).toHaveLength(2)
+  })
+
+  test('forgets the focus of a part that has scrolled out of the page', async () => {
+    const { card, inspector } = two()
+    const wrapper = draw(Overlay, createTools({}), { propsData: { inspector } })
+    await Vue.nextTick()
+    await wrapper.findAll('.druxt-example-part__box').at(1).trigger('focusin')
+    expect(names(wrapper)).toEqual(['uk/Card'])
+    card.getBoundingClientRect = () => ({
+      left: 1300,
+      top: 300,
+      width: 99,
+      height: 50,
+    })
+    wrapper.vm.measure()
+    await Vue.nextTick()
+    expect(boxes(wrapper)).toBe(1)
+    expect(wrapper.vm.focused).toBeNull()
   })
 
   test('chooses what is clicked on the page, and leaves other clicks alone', async () => {

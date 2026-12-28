@@ -34,6 +34,10 @@
   /* How far below the bar a panel starts, where it is beside the page. */
   --druxt-example-panel-top: 12px;
 }
+/* What has the focus in the bar is in view already, wherever the page is. */
+:where(html:has(.druxt-example-bar :focus)) {
+  scroll-padding-top: 0;
+}
 
 /* Every element of the tools, over whatever the example says of its tag. */
 [data-druxt-example] .druxt-example-bar,
@@ -138,6 +142,15 @@
   position: sticky;
   top: 0;
   z-index: calc(var(--druxt-example-layer) + 200);
+}
+/* A window this short, as one is at 400% zoom, has no room to give the bar. */
+@media (max-height: 20rem) {
+  :root {
+    --druxt-example-bar-height: 0px;
+  }
+  [data-druxt-example='bar'] {
+    position: relative;
+  }
 }
 .druxt-example-bar {
   box-sizing: border-box;
@@ -614,6 +627,8 @@
 
 /* What Drupal answered. */
 .druxt-example-raw {
+  /* A long line in the answer scrolls, and never sets a column's width. */
+  contain: inline-size;
   box-sizing: border-box;
   padding: 14px 16px 16px;
   background: var(--druxt-example-paper-2);

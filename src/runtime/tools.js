@@ -263,6 +263,10 @@ export const useDruxtExample = () => current
 // A query value with one of these in its name is a credential. JSON:API's own
 // can name a field that is called the same, and that is not one.
 const SECRET = /token|secret|password|api[-_]?key|signature|session|jwt|^auth/i
+// The whole name of one, or its last word, in either way to write a name of
+// more than one, or in the brackets of a query's list.
+const NAMED =
+  /(?:^|[_[-])(?:token|secret|password|pass|jwt|(?:api|access|private)[_-]?key)(?:\[\w*\]|\])?$/i
 const JSONAPI = /^(?:fields|filter|include|page|sort)\b/
 
 const decoded = (text) => {
@@ -273,10 +277,37 @@ const decoded = (text) => {
   }
 }
 
+/** Whether a value is a credential, by the name of its field. */
+export const isNamed = (name) =>
+  NAMED.test(name.replace(/([a-z\d])([A-Z])/g, '$1_$2'))
+
 /** Whether a query's value is a credential, by its name, encoded or not. */
 export const isSecret = (pair) => {
   const name = decoded(pair.split('=')[0])
-  return SECRET.test(name) && !JSONAPI.test(name)
+  return (SECRET.test(name) || isNamed(name)) && !JSONAPI.test(name)
+}
+
+// Where an address names its host. Two slashes further on, after a part of a
+// path, are the path's own.
+const AUTHORITY = /(^|[:=?#,|([{"'\s<>])\/\/([^/?#"'\s<>]+)/g
+
+/** A text whose addresses have no user and password before the host. */
+export const withoutLogin = (text) => {
+  // Read once from start to end, as a text can have a great many addresses.
+  let read = 0
+  let isInQuery = false
+  return text.replace(AUTHORITY, (all, before, rest, at) => {
+    const start = at + before.length
+    const words = text.slice(read, start).split(/["'\s<>]/)
+    isInQuery =
+      (isInQuery && words.length === 1) || words[words.length - 1].includes('?')
+    read = start
+    // An address that is a query's value ends where the next one starts.
+    const end = isInQuery ? rest.search(/&[^=&]*=/) : -1
+    const authority = end < 0 ? rest : rest.slice(0, end)
+    const host = authority.slice(authority.lastIndexOf('@') + 1)
+    return `${before}//${host}${rest.slice(authority.length)}`
+  })
 }
 
 /**
@@ -289,7 +320,7 @@ export const isSecret = (pair) => {
  */
 export const insideValue = (value, clean) => {
   const inner = decoded(value)
-  if (!/[?&]/.test(inner)) return value
+  if (!/[?&]|\/\//.test(inner)) return value
   const cleaned = clean(inner)
   if (cleaned === inner) return value
   return inner === value ? cleaned : encodeURIComponent(cleaned)
@@ -298,7 +329,8 @@ export const insideValue = (value, clean) => {
 // Only an address with a credential in it is written again.
 const withoutInner = (pair) => {
   const at = pair.indexOf('=') + 1
-  const clean = (inner) => {
+  const clean = (given) => {
+    const inner = withoutLogin(given)
     const [, query = ''] = inner.split(/\?(.*)/s)
     const pairs = query.split('&')
     return pairs.some((one) => isSecret(one) || withoutInner(one) !== one)
