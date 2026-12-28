@@ -153,6 +153,39 @@ describe('boxOf', () => {
   })
 })
 
+describe('the values of a component with a ref of that name', () => {
+  test('are its own', () => {
+    const App = Vue.extend()
+    const inspector = createInspector(App)
+    const Inner = App.extend({
+      props: { of: { type: String, default: 'inner' } },
+      render: (h) => h('i'),
+    })
+    const draw = (what, more) =>
+      new App({
+        data: () => ({ title: 'own' }),
+        render: (h) => h('div', [h(what, { ref: 'component' })]),
+        ...more,
+      }).$mount(document.body.appendChild(document.createElement('div')))
+    const file = 'components/Form.vue'
+    const all = [
+      draw('form', { __exampleFile: file }),
+      draw(Inner, { __exampleFile: file }),
+      draw('form', { name: 'DruxtMenu' }),
+    ]
+    for (const [at, part] of inspector.parts().entries()) {
+      const { kinds, read } = inspector.values(part)
+      expect([at, kinds]).toEqual([at, [{ kind: 'data', names: ['title'] }]])
+      expect(read('data', 'title')).toBe('own')
+    }
+    expect(inspector.parts()).toHaveLength(3)
+    all.forEach((vm) => {
+      vm.$destroy()
+      vm.$el.remove()
+    })
+  })
+})
+
 describe('createInspector', () => {
   test('lists a component before the one that draws all of it', () => {
     const App = Vue.extend()
@@ -196,7 +229,10 @@ describe('createInspector', () => {
       data: () => ({ type: 'node--page', uuid: 'a' }),
       render: (h) =>
         h('main', [
-          h(Page, { ref: 'component' }, [h(Picker), h(Frame, [h(Word)])]),
+          h(Page, { attrs: { of: 'page' }, ref: 'component' }, [
+            h(Picker),
+            h(Frame, [h(Word)]),
+          ]),
         ]),
     })
     const app = new App({ render: (h) => h(Entity) })
@@ -220,6 +256,19 @@ describe('createInspector', () => {
     ])
     expect(inside({ depth, el, file: 'components/Gone.vue' })).toEqual([])
     expect(inside(named('Card'))).toEqual([])
+    // What the component of a part's file has, and how many there are.
+    const has = (one) => {
+      const { count, kinds, read } = inspector.values(one) || {}
+      const [{ kind, names: [name] = [] } = {}] = kinds || []
+      return [count, name && read(kind, name)]
+    }
+    expect(has(named('DruxtEntity'))).toEqual([1, 'page'])
+    expect(has({ file: 'components/Word.vue' })).toEqual([2, undefined])
+    expect(has({ file: 'components/Gone.vue' })).toEqual([undefined, undefined])
+    // One that has gone is not another of its file.
+    const gone = { ...named('Word'), el: document.createElement('i') }
+    expect(has(gone)).toEqual([undefined, undefined])
+    expect(inside({ ...named('DruxtEntity'), el: gone.el })).toEqual([])
     expect(inside({ file: 'components/Gone.vue' })).toEqual([])
     Element.prototype.getBoundingClientRect = getBoundingClientRect
     app.$destroy()

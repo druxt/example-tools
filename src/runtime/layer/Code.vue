@@ -95,6 +95,7 @@
           :label="tools.t('sourceCode')"
           :t="tools.t"
           :rendered="rendered"
+          :values="values"
           @follow="follow"
           @show="enter"
         />
@@ -119,6 +120,29 @@
           </li>
         </ol>
       </template>
+      <div v-else-if="tab === 'values'" class="druxt-example-values">
+        <p v-if="values.count > 1">
+          {{ tools.t('firstOf', { count: values.count }) }}
+        </p>
+        <section v-for="{ kind, now } in groups" :key="kind">
+          <h3>{{ tools.t(KINDS[kind]) }}</h3>
+          <div
+            class="druxt-example-json"
+            tabindex="0"
+            role="region"
+            :aria-label="tools.t(KINDS[kind])"
+          >
+            <DruxtExampleJson
+              v-for="(value, name) in now"
+              :key="name"
+              :name="name"
+              :path="`.${kind}.${name}`"
+              :value="value"
+              :t="tools.t"
+            />
+          </div>
+        </section>
+      </div>
       <ul v-else-if="tab === 'tree'" class="druxt-example-tree">
         <li v-for="(row, index) in rows" :key="index">
           <button
@@ -186,10 +210,12 @@ import { openFile, readFile } from '../files.js'
 import { askedFor, isSame, treeOf } from '../inspector.js'
 import DruxtExampleMark from '../mark.js'
 import copies from './copies.js'
+import DruxtExampleJson from './Json.vue'
 import DruxtExamplePanel from './Panel.vue'
 import DruxtExampleRaw from './Raw.vue'
 import { isNarrow, isRight, reveal } from './reveal.js'
 import DruxtExampleSource from './Source.vue'
+import { KINDS } from './kinds.js'
 
 const WORDS = {
   router: 'showsRouter',
@@ -206,6 +232,7 @@ export default {
   name: 'DruxtExampleCode',
 
   components: {
+    DruxtExampleJson,
     DruxtExampleMark,
     DruxtExamplePanel,
     DruxtExampleRaw,
@@ -231,9 +258,12 @@ export default {
     source: '',
     tab: '',
     tree: [],
+    /** What the part's component has. */
+    values: null,
   }),
 
   computed: {
+    KINDS: () => KINDS,
     tools: ({ $druxtExample }) => $druxtExample,
     // The layer takes the panel away as the part is closed.
     part: ({ tools }) => tools.selected || {},
@@ -243,13 +273,27 @@ export default {
     raw: ({ part, tools }) => askedFor(part, tools.requests),
     rows: ({ part, tree }) =>
       tree.map((row) => ({ ...row, isHere: isSame(row.part, part) })),
-    tabs: ({ part, raw, tree }) =>
+    tabs: ({ part, raw, tree, values }) =>
       [
         part.file && 'code',
+        values && values.kinds.length && 'values',
         raw && 'raw',
         (part.options || []).length && 'names',
         part.el && tree.length > 1 && 'tree',
       ].filter(Boolean),
+    // Vue follows what this reads, so it is new when any of it changes, and
+    // only while it shows.
+    groups: ({ tab, values }) =>
+      Object.freeze(
+        (tab === 'values' && values ? values.kinds : []).map(
+          ({ kind, names }) => ({
+            kind,
+            now: Object.fromEntries(
+              names.map((name) => [name, values.read(kind, name)])
+            ),
+          })
+        )
+      ),
     hasLinks: ({ part, tools }) =>
       !!(tools.link(part.file) || (tools.canOpen && part.file) || part.docs),
   },
@@ -300,9 +344,11 @@ export default {
       const { activeElement } = document
       if (!this.$el.contains(activeElement)) this.before = activeElement
       this.look()
+      this.lookInside()
       // Whoever goes from part to part in the list stays in it.
       const isInTree = this.tab === 'tree' && this.tabs.includes('tree')
-      if (!isInTree) this.tab = this.tabs[0] || ''
+      const isInValues = this.tab === 'values' && this.tabs.includes('values')
+      if (!isInTree && !isInValues) this.tab = this.tabs[0] || ''
       Object.assign(this, {
         failed: false,
         isFolded: false,
@@ -353,21 +399,38 @@ export default {
       this.tree = this.inspector ? treeOf(this.inspector.parts()) : []
     },
 
+    /**
+     * Finds the part's component again, which can have gone, with the tab that
+     * was open.
+     */
+    lookInside() {
+      const { inspector, part, tools } = this
+      // A site that doesn't show its code doesn't show what is in it either.
+      this.values = tools.code && inspector ? inspector.values(part) : null
+      if (!this.tabs.includes(this.tab)) this.tab = this.tabs[0] || ''
+    },
+
     /** Reads what is in the file's slots, if it has any. */
     lookInSlots() {
       if (this.inspector && /<slot\b/.test(this.source))
         this.rendered = this.inspector.inSlots(this.part)
     },
 
-    /** Reads both again, once for all that changes together. */
+    /** Reads it all again, once for all that changes together. */
     async lookSoon() {
       if (this.isDue) return
       this.isDue = true
       await this.$nextTick()
       this.isDue = false
       if (!this.turnOf) return
+      const hadFocus = this.$el.contains(document.activeElement)
       this.look()
       this.lookInSlots()
+      this.lookInside()
+      await this.$nextTick()
+      // What had the keyboard can have gone, and Escape is to work still.
+      if (!hadFocus || !this.turnOf) return
+      if (document.activeElement === document.body) this.$refs.panel.focus()
     },
 
     turn(by) {

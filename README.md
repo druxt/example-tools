@@ -96,7 +96,7 @@ address too, as the badge in the terminal shows that address.
 | `reset`      | none                  | A file that [resets the site](docs/customising.md#druxtexamplereset)              |
 | `colors`     | none                  | The [colours](docs/customising.md#colours)                                        |
 | `notes`      | `true`                | Whether the notes show for a new visitor                                          |
-| `code`       | `true`                | Whether the site [serves its own code](docs/components.md) as text                |
+| `code`       | `true`                | Whether the site [shows its code](docs/components.md), and its components' values |
 | `css`        | `true`                | Load the default styles                                                           |
 
 `druxtExample: false` gives the site alone. The components stay, and draw

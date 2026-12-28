@@ -719,7 +719,9 @@
   padding-left: 20px;
   border-left: 1px solid #2c3a4b;
 }
-.druxt-example-raw .druxt-example-json summary {
+:is(.druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-json
+  summary {
   display: block;
   border-radius: 4px;
   list-style: none;
@@ -740,14 +742,20 @@
 .druxt-example-json [open] > summary::before {
   transform: rotate(90deg);
 }
-.druxt-example-raw .druxt-example-json summary:hover {
+:is(.druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-json
+  summary:hover {
   background: #223041;
 }
-.druxt-example-raw .druxt-example-json summary:focus-visible {
+:is(.druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-json
+  summary:focus-visible {
   outline-color: #7cc5f1;
   outline-offset: -2px;
 }
-.druxt-example-raw .druxt-example-json small {
+:is(.druxt-example-raw, [data-druxt-example='layer'])
+  .druxt-example-json
+  small {
   color: #93a4b5;
 }
 
@@ -850,6 +858,50 @@
 [data-druxt-example='layer'] .druxt-example-source__link:focus-visible {
   outline: 2px solid #7cc5f1;
   outline-offset: 1px;
+}
+/* A name in the code that the component has a value for, and that value. */
+.druxt-example-source__value {
+  border-radius: 2px;
+  text-decoration: underline dotted #5f7488;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.druxt-example-source__value:hover {
+  background: #2c3f52;
+}
+[data-druxt-example='layer'] .druxt-example-source__value:focus-visible {
+  outline: 2px solid #7cc5f1;
+  outline-offset: 1px;
+}
+[data-druxt-example='layer'] .druxt-example-value {
+  position: fixed;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
+  overflow: hidden;
+  border-radius: 10px;
+  background: #0f1720;
+  box-shadow:
+    0 0 0 1px #3a4d60,
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+[data-druxt-example='layer'] .druxt-example-value p {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0;
+  padding: 7px 12px;
+  border-bottom: 1px solid #2c3a4b;
+  color: #e5ecf1;
+}
+[data-druxt-example='layer'] .druxt-example-value .druxt-example-json {
+  max-height: 220px;
+  padding: 8px 12px;
+  background: none;
 }
 /* What a slot renders, which is not in the file. */
 .druxt-example-source .is-rendered {
@@ -1141,6 +1193,21 @@
 }
 .druxt-example-panel__body .druxt-example-json {
   max-height: none;
+}
+.druxt-example-values {
+  padding: 14px;
+}
+[data-druxt-example='layer'] .druxt-example-values > p {
+  margin: 0 0 10px;
+  color: var(--druxt-example-ink-2);
+}
+[data-druxt-example='layer'] .druxt-example-values h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.druxt-example-values section + section {
+  margin-top: 16px;
 }
 .druxt-example-names {
   padding: 0;

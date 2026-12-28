@@ -2,6 +2,19 @@
 import { foldsOf, highlightLines, lineOf } from '../highlight.js'
 import { filesFor, importsOf } from '../imports.js'
 import { drawTokens } from '../tokens.js'
+import { namedLines } from '../values.js'
+import DruxtExampleJson from './Json.vue'
+import { KINDS } from './kinds.js'
+
+// The room a value needs under its name, or else it goes where there is more.
+const ROOM = 270
+// How far it is from its name, and from the window's sides.
+const GAP = 4
+const EDGE = 8
+// Where the arrow keys go, from one name to another.
+const STEPS = { ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1 }
+// How long the pointer has to go from a name to its value.
+const WAIT = 200
 
 /** A part by its file, as a template would name it, or else by its module. */
 const nameOf = ({ file, name }) =>
@@ -45,13 +58,22 @@ export default {
     label: { type: String, required: true },
     /** The parts of the page that are in the file's slots. */
     rendered: { type: Array, default: () => [] },
+    /** What the file's component has, from an inspector's `values`. */
+    values: { type: Object, default: null },
     /** Gives one of the tools' words. */
     t: { type: Function, required: true },
   },
 
   // The first line of each element that is folded.
   // And of the slots that are open.
-  data: () => ({ folded: [], slots: [] }),
+  data: () => ({
+    folded: [],
+    slots: [],
+    /** The value that shows, and where. */
+    shown: null,
+    /** Which of the names Tab goes to. The arrow keys go to the others. */
+    current: 0,
+  }),
 
   computed: {
     lines: ({ file, source }) =>
@@ -59,23 +81,124 @@ export default {
     folds: ({ lines }) => foldsOf(lines),
     imports: ({ lines }) => importsOf(lines),
     marked: ({ line, lines }) => lineOf(lines, line),
+    /** Each name the component has, with its kind. */
+    kinds: ({ values }) =>
+      new Map(
+        ((values || {}).kinds || [])
+          .filter(({ kind }) => kind !== 'attrs')
+          .flatMap(({ kind, names }) => names.map((name) => [name, kind]))
+      ),
+    /** The value that shows, which Vue follows. */
+    now: ({ kinds, shown, values }) =>
+      shown && kinds.has(shown.name)
+        ? values.read(shown.kind, shown.name)
+        : null,
+    /** The lines, with the names in them that are the component's. */
+    named: ({ file, kinds, lines }) =>
+      Object.freeze(
+        namedLines(lines, /\.vue$/.test(file) ? [...kinds.keys()] : [])
+      ),
   },
 
   watch: {
     source() {
       this.folded = []
       this.slots = []
+      this.shown = null
+      this.current = 0
+    },
+    // The component can have gone from the page, with its values.
+    kinds(kinds) {
+      if (this.shown && !kinds.has(this.shown.name)) this.shown = null
     },
     marked() {
       this.$nextTick(this.go)
     },
   },
 
+  // Captured, as the pointer can show a value with the keyboard anywhere, and
+  // Escape then closes the value before the panel.
   mounted() {
+    document.addEventListener('keydown', this.dismiss, true)
     this.go()
   },
 
+  beforeDestroy() {
+    document.removeEventListener('keydown', this.dismiss, true)
+    clearTimeout(this.timer)
+  },
+
   methods: {
+    /** Shows a value by its name in the code, as it is now. */
+    tell(name, el) {
+      clearTimeout(this.timer)
+      this.teller = el
+      const { bottom, left, top } = el.getBoundingClientRect()
+      const below = innerHeight - bottom - GAP - EDGE
+      const above = top - GAP - EDGE
+      const isBelow = below >= ROOM || below >= above
+      this.shown = Object.freeze({
+        kind: this.kinds.get(name),
+        name,
+        at: {
+          // Clear of the window's right side, whichever way the panel is.
+          left: Math.max(EDGE, Math.min(left, innerWidth - 348)),
+          // In the window too for a name that has scrolled out of it.
+          maxHeight: Math.min(isBelow ? below : above, innerHeight - 2 * EDGE),
+          ...(isBelow
+            ? { top: Math.max(EDGE, bottom + GAP) }
+            : { bottom: Math.max(EDGE, innerHeight - top + GAP) }),
+        },
+      })
+    },
+
+    /** Shows one that was asked for. The keyboard goes on to it. */
+    async ask(name, { currentTarget, detail }) {
+      this.tell(name, currentTarget)
+      // A pointer's click has a count, and one from a key has none.
+      if (detail) return
+      await this.$nextTick()
+      if (this.$refs.now) this.$refs.now.focus({ preventScroll: true })
+    },
+
+    /** Goes from one name to another, or shows the value of this one. */
+    press(event) {
+      const { altKey, ctrlKey, currentTarget, key, metaKey } = event
+      if (altKey || ctrlKey || metaKey) return
+      const isAsked = key === 'Enter' || key === ' '
+      if (!isAsked && !STEPS[key]) return
+      event.preventDefault()
+      if (isAsked) return currentTarget.click()
+      const names = [
+        ...this.$el.querySelectorAll('.druxt-example-source__value'),
+      ]
+      const next = names.indexOf(currentTarget) + STEPS[key]
+      if (!names[next]) return
+      this.current = next
+      names[next].focus()
+    },
+
+    /** Puts it away. The keyboard goes back to its name, if it was in it. */
+    hide() {
+      const { now } = this.$refs
+      const hadFocus = !!now && now.contains(document.activeElement)
+      this.shown = null
+      if (hadFocus) this.teller.focus({ preventScroll: true })
+    },
+
+    /** Puts it away, unless the pointer goes on to it. */
+    leave() {
+      clearTimeout(this.timer)
+      this.timer = setTimeout(this.hide, WAIT)
+    },
+
+    /** Escape closes the value first, and then the panel. */
+    dismiss(event) {
+      if (event.key !== 'Escape' || !this.shown) return
+      event.stopPropagation()
+      this.hide()
+    },
+
     toggle(line, list = 'folded') {
       this[list] = this[list].includes(line)
         ? this[list].filter((one) => one !== line)
@@ -147,11 +270,32 @@ export default {
         },
         on: { click },
       })
+    const names = []
     // The name of a slot whose element folds, which has the arrow.
     const draw = (tokens, slot, slotLink) =>
-      tokens.map((token) => {
+      tokens.map(({ name, token }) => {
         const drawn = drawTokens(h, [token])
         if (token === slot) return slotLink(drawn)
+        if (name) {
+          // Not a button, whose text a selection of the code can leave out.
+          const named = h(
+            'span',
+            {
+              class: 'druxt-example-source__value',
+              attrs: { role: 'button', tabindex: -1 },
+              on: {
+                click: (event) => this.ask(name, event),
+                keydown: this.press,
+                mouseenter: ({ currentTarget }) =>
+                  this.tell(name, currentTarget),
+                mouseleave: this.leave,
+              },
+            },
+            drawn
+          )
+          names.push(named)
+          return named
+        }
         const files = this.imports.has(token)
           ? filesFor(token[1], this.file)
           : []
@@ -159,15 +303,15 @@ export default {
         return link(drawn, () => this.$emit('follow', files))
       })
     const line = (index) => {
-      let tokens = this.lines[index]
+      let tokens = this.named[index]
       // An open slot has a tag of its own to end it.
       const { end: closing, isClosed } = ends.get(index) || {}
       if (isClosed) {
-        const at = tokens.indexOf(closing)
+        const at = tokens.findIndex(({ token }) => token === closing)
         const before = tokens.slice(0, at)
         // A space before it goes too, and not the one that a line starts with.
-        if (at > 1 && !before[at - 1][1].trim()) before.pop()
-        tokens = [...before, ['mark', '>'], ...tokens.slice(at + 1)]
+        if (at > 1 && !before[at - 1].token[1].trim()) before.pop()
+        tokens = [...before, { token: ['mark', '>'] }, ...tokens.slice(at + 1)]
       }
       const end = this.folds.get(index)
       const isFolded = this.folded.includes(index)
@@ -176,10 +320,12 @@ export default {
       const slot =
         end &&
         hasSlot(index) &&
-        tokens.find(([kind, text]) => kind === 'tag' && text === 'slot')
+        this.lines[index].find(
+          ([kind, text]) => kind === 'tag' && text === 'slot'
+        )
       const drawn = tokens.length
-        ? draw(tokens, slot, (name) =>
-            link(name, toggleSlot, {
+        ? draw(tokens, slot, (word) =>
+            link(word, toggleSlot, {
               'aria-expanded': isOpen ? 'true' : 'false',
               'aria-label': this.t('inSlot'),
             })
@@ -199,7 +345,7 @@ export default {
       // Folded, it goes on with how it ends.
       const rest = isFolded && [
         h('small', ' … '),
-        ...draw(this.lines[end].filter(([, text]) => text.trim())),
+        ...draw(this.named[end].filter(({ token }) => token[1].trim())),
       ]
       return h(
         'li',
@@ -237,20 +383,58 @@ export default {
         isClosed && row('end', [indent, ...tag('</', 'slot')]),
       ]
     }
+    const value = ({ at, kind, name }) =>
+      h(
+        'div',
+        {
+          class: 'druxt-example-value',
+          style: Object.fromEntries(
+            Object.entries(at).map(([side, size]) => [side, `${size}px`])
+          ),
+          on: {
+            focusout: ({ currentTarget, relatedTarget: to }) => {
+              if (to && !currentTarget.contains(to)) this.shown = null
+            },
+            mouseenter: () => clearTimeout(this.timer),
+            mouseleave: this.leave,
+          },
+        },
+        [
+          h('p', [h('code', name), h('small', this.t(KINDS[kind]))]),
+          h(
+            'div',
+            {
+              ref: 'now',
+              class: 'druxt-example-json',
+              attrs: { tabindex: 0, role: 'region', 'aria-label': name },
+            },
+            [
+              h(DruxtExampleJson, {
+                key: name,
+                props: { value: this.now, t: this.t },
+              }),
+            ]
+          ),
+        ]
+      )
     const seen = []
     for (let index = 0; index < this.lines.length; index++) {
       seen.push(line(index))
       if (ends.has(index)) seen.push(rendered(ends.get(index)))
       if (this.folded.includes(index)) index = this.folds.get(index)
     }
+    // One stop for Tab, however many names there are.
+    const stop = names[Math.min(this.current, names.length - 1)]
+    if (stop) stop.data.attrs.tabindex = 0
     return h(
       'div',
       {
         class: 'druxt-example-source',
         // Reached by keyboard, as it scrolls.
         attrs: { tabindex: 0, role: 'region', 'aria-label': this.label },
+        on: { scroll: this.hide },
       },
-      [h('ol', seen)]
+      [h('ol', seen), this.shown && value(this.shown)]
     )
   },
 }
