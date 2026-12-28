@@ -64,3 +64,5 @@ vnode
 webcontainer
 yamllint
 NOSYSTEM
+llms
+nuxtjs

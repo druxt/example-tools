@@ -24,3 +24,7 @@ playwright-report/
 # Environment files
 .env
 .env.*
+
+# What the documentation site stages, builds and copies in
+.docs-content/
+docs-site/static/icon.svg

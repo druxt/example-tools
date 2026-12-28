@@ -13,6 +13,7 @@
   "ignores": [
     "**/node_modules/**",
     "**/dist/**",
+    "docs-site/.docs-content/**",
     "coverage/**",
     "example/drupal/**",
     ".vale/**",
