@@ -29,8 +29,13 @@
 - **A change to the package needs a changeset.** `npm run changeset` writes one,
   and `RELEASING.md` has what happens to it. Never publish by hand, and never
   delete `.changeset/pre.json` or a changeset it lists.
+- **Never make a visual baseline locally.** Use the manual `visual:update` job on
+  GitLab. Chromium draws differently on ARM, so a baseline from there fails for
+  everyone else.
 - **Both pipelines run the same checks.** A job added to
   `.github/workflows/ci.yml` goes in `.gitlab-ci.yml` too, and the other way.
+  The visual comparison is the exception: it runs on GitLab only, because its
+  baselines come from that runner and GitHub's draws differently.
 
 ## Druxt docs
 
@@ -41,23 +46,26 @@ and OpenCode. Where a tool has no MCP support, use
 
 ## Layout
 
-| Path                  | Purpose                                                             |
-| --------------------- | ------------------------------------------------------------------- |
-| `src/index.js`        | The Nuxt module                                                     |
-| `src/components/`     | What an example puts in its pages, as Druxt modules                 |
-| `src/runtime/`        | The tools in the page, with their words and the request log         |
-| `src/runtime/layer/`  | What is drawn when a visitor asks for it, loaded then               |
-| `src/assets/`         | The stylesheet                                                      |
-| `src/server/`         | What the module uses while Nuxt starts, builds and serves           |
-| `src/start/`          | What an example's `npm run dev` runs. Plain Node, copied to `dist/` |
-| `templates/`          | The Nuxt plugin, which Nuxt fills in                                |
-| `loader.js`           | The webpack loader that gives a component the name of its file      |
-| `test/`               | Unit tests, in the layout of `src/`                                 |
-| `test/pack-check.cjs` | Loads the package from its tarball, in the build jobs               |
-| `.changeset/`         | Changes that no stable release has yet, and the changelog's format  |
-| `scripts/`            | Repository tooling, which the package doesn't have                  |
-| `.githooks/`          | Committed hooks, enabled by `npm install`                           |
-| `.gitlab/scripts/`    | Checks that both pipelines run                                      |
+| Path                  | Purpose                                                              |
+| --------------------- | -------------------------------------------------------------------- |
+| `src/index.js`        | The Nuxt module                                                      |
+| `src/components/`     | What an example puts in its pages, as Druxt modules                  |
+| `src/runtime/`        | The tools in the page, with their words and the request log          |
+| `src/runtime/layer/`  | What is drawn when a visitor asks for it, loaded then                |
+| `src/assets/`         | The stylesheet                                                       |
+| `src/server/`         | What the module uses while Nuxt starts, builds and serves            |
+| `src/start/`          | What an example's `npm run dev` runs. Plain Node, copied to `dist/`  |
+| `templates/`          | The Nuxt plugin, which Nuxt fills in                                 |
+| `loader.js`           | The webpack loader that gives a component the name of its file       |
+| `test/`               | Unit tests, in the layout of `src/`                                  |
+| `test/e2e/`           | Playwright, on the example. `npm test` doesn't run it                |
+| `example/`            | A Drupal 11 on SQLite, and a Nuxt application that loads the package |
+| `.devcontainer/`      | A container with the example set up                                  |
+| `test/pack-check.cjs` | Loads the package from its tarball, in the build jobs                |
+| `.changeset/`         | Changes that no stable release has yet, and the changelog's format   |
+| `scripts/`            | Repository tooling, which the package doesn't have                   |
+| `.githooks/`          | Committed hooks, enabled by `npm install`                            |
+| `.gitlab/scripts/`    | Checks that both pipelines run                                       |
 
 ## Commands
 
@@ -68,6 +76,9 @@ npm test             # jest, coverage floor enforced
 npm run lint         # every linter except prose
 npm run lint:prose   # Vale, after `npm run lint:prose:install`
 npm run changeset    # records a change for the changelog and the version
+npm run example:setup  # the example's Drupal backend, then its dependencies
+npm run example:dev    # the example on http://localhost:3000
+npm run test:e2e       # Playwright against the example, with its backend up
 ```
 
 ## Toolchain

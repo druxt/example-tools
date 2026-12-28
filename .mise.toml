@@ -7,6 +7,8 @@
 # and the pipeline stays a thin wrapper rather than a second source of truth.
 
 [tools]
+# PHP is for the example's Drupal backend, and Node for the package.
+php = "8.4"
 node = "16.20.1"
 
 [tasks.install]
@@ -53,8 +55,12 @@ run = "npm run lint:audit"
 description = "Run the unit tests"
 run = "npm test"
 
+[tasks."test:e2e"]
+description = "Run the browser tests, with the example's backend up"
+run = "npm run test:e2e"
+
 [tasks.ci]
-description = "Run the linters, the unit tests and the build"
+description = "Everything the pipelines run, except the browser tests"
 depends = ["lint", "test", "build"]
 
 # Run once per clone. `npm install` does this for you, through
