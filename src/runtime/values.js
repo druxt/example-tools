@@ -245,8 +245,15 @@ const createTemplate = (names) => {
   }
 }
 
-// What starts a statement, where the one before it can have no `;`.
-const STATEMENT = /^(?:const|for|if|let|switch|throw|try|var|while)$/
+// The words that go between two others in one statement, or before one.
+const JOINS =
+  /^(?:async|await|class|delete|extends|function|in|instanceof|new|return|typeof|void|yield)$/
+/** Whether a word starts a statement, where the one before it has no `;`. */
+const isNext = (last, text) =>
+  isName(text) &&
+  /[\w$)\]}'"`]$/.test(last) &&
+  !JOINS.test(last) &&
+  !/^(?:in|instanceof)$/.test(text)
 
 /** Follows a script, to say which of its names are the component's. */
 const createScript = (isValue) => {
@@ -263,7 +270,7 @@ const createScript = (isValue) => {
     const top = open[open.length - 1]
     const around = brace()
     // What a `return` gives back ends with its statement.
-    if (top === around && around && (text === ';' || STATEMENT.test(text))) {
+    if (top === around && around && (text === ';' || isNext(last, text))) {
       around.isReturned = false
     }
     if (kind === 'mark') {

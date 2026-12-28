@@ -245,6 +245,11 @@ describe('namedLines', () => {
     expect(early(';')).toEqual(['title', 'extra'])
     expect(early('\n')).toEqual(['title', 'extra'])
     expect(
+      inData(
+        'data() { if (a) return { title: 1 }\n set({ title: 2 })\n return a in b ? new A({ title: 3 }) : { extra } }'
+      )
+    ).toEqual(['title', 'title', 'extra'])
+    expect(
       inData('data() { init(); return Object.assign({ title: 1 }) }')
     ).toEqual(['title'])
     expect(
