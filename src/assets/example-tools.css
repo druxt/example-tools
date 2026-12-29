@@ -907,7 +907,7 @@
 }
 /* What a slot has on the page: a button that opens it, or that it is empty. */
 [data-druxt-example='layer'] .druxt-example-source__slot,
-.druxt-example-source__empty {
+[data-druxt-example='layer'] .druxt-example-source__empty {
   margin-left: 12px;
   font: 12px/18px var(--druxt-example-font);
   user-select: none;
@@ -918,7 +918,7 @@
   background: #2c3f52;
   color: #cfe6f8;
 }
-.druxt-example-source__empty {
+[data-druxt-example='layer'] .druxt-example-source__empty {
   color: #8496a8;
 }
 :is(.druxt-example-source__slot, .druxt-example-source__empty)::before {
