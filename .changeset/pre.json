@@ -12,7 +12,9 @@
     "first-release",
     "guide-and-components",
     "own-drawing",
+    "package-components",
     "screenshots",
+    "slot-labels",
     "start-scripts"
   ]
 }

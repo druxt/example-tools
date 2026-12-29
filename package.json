@@ -1,6 +1,6 @@
 {
   "name": "@druxt/example-tools",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.0-alpha.1",
   "description": "The bar, guide, notes and component view that the Druxt example sites share, as a Nuxt 2 module.",
   "keywords": [
     "druxt",
