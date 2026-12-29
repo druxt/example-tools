@@ -1,5 +1,17 @@
 # @druxt/example-tools
 
+## 1.0.0-alpha.1
+
+### Patch Changes
+
+- The code panel shows a component that comes from a Druxt package. ([`b18e108`](https://github.com/druxt/example-tools/commit/b18e108))
+
+  A part that `DruxtEntityCanvasPageFull` or `DruxtBlockSystemMenuBlock` draws was said to be drawn by Druxt itself, with no code. The panel now shows the component's file and names its package. It doesn't offer to open the file in the editor, as it isn't part of the example.
+
+- A slot in the code panel says what it shows. ([`61fdc5b`](https://github.com/druxt/example-tools/commit/61fdc5b))
+
+  A `<slot>` with components in it has a label that says how many it shows on the page, and a click on it opens the slot. One that is known to put nothing on the page says that it is empty. Only a small arrow beside the line's number said so before.
+
 ## 1.0.0-alpha.0
 
 ### Major Changes
