@@ -182,6 +182,18 @@ describe('@druxt/example-tools module', () => {
     expect(rule.loader).toBe(require.resolve('../loader'))
   })
 
+  test('names the file of each component that a Druxt package has', () => {
+    const [, { include, loader, options }] = install().rules
+    expect(options).toEqual({ packages: true, code: true })
+    expect(loader).toBe(require.resolve('../loader'))
+    const at = (path) => include(`/site/node_modules/${path}`)
+    expect(at('druxt-menu/dist/components/DruxtMenu.vue')).toBe(true)
+    expect(at('@druxt-contrib/canvas/dist/components/Page.vue')).toBe(true)
+    expect(at('@druxt/example-tools/dist/components/Bar.vue')).toBe(false)
+    expect(at('vue-select/src/Select.vue')).toBe(false)
+    expect(include('/site/components/Card.vue')).toBe(false)
+  })
+
   test('serves the code, and copies it beside a generated site', () => {
     const { hooks, ...rest } = install()
     expect(paths(rest)).toEqual(['/_example/source'])

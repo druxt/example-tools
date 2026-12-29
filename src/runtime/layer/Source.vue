@@ -1,6 +1,7 @@
 <script>
 import { foldsOf, highlightLines, lineOf } from '../highlight.js'
 import { filesFor, importsOf } from '../imports.js'
+import { packageOf } from '../packages.js'
 import { drawTokens } from '../tokens.js'
 import { namedLines } from '../values.js'
 import DruxtExampleJson from './Json.vue'
@@ -296,9 +297,9 @@ export default {
           names.push(named)
           return named
         }
-        const files = this.imports.has(token)
-          ? filesFor(token[1], this.file)
-          : []
+        // What a package's file imports is not among the site's.
+        const isKnown = this.imports.has(token) && !packageOf(this.file)
+        const files = isKnown ? filesFor(token[1], this.file) : []
         if (!files.length) return drawn
         return link(drawn, () => this.$emit('follow', files))
       })

@@ -164,6 +164,8 @@ describe('createTools', () => {
       'https://example.com/repo/blob/1.0.x/nuxt/pages/index.vue'
     )
     expect(tools.link('')).toBe('')
+    // The repository has no copy of a package.
+    expect(tools.link('node_modules/druxt-menu/dist/DruxtMenu.vue')).toBe('')
     const bare = createTools({})
     expect(bare.link('pages/index.vue')).toBe('')
     expect(bare.path('/pages/index.vue')).toBe('pages/index.vue')

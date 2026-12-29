@@ -475,6 +475,40 @@ describe('Code', () => {
     )
   })
 
+  test('shows the component of a package that drew the part, and whose it is', async () => {
+    const file = 'node_modules/@druxt-contrib/canvas/dist/components/Page.vue'
+    const codeAt = '/_nuxt/druxt-example/abc.txt'
+    const own = { codeAt, drawn: 'B', file, options: ['A', 'B'] }
+    serve({ text: "<script>\nimport A from './A.vue'\n</script>" })
+    const { wrapper } = await show(partAt(place(), own), { canOpen: true })
+    expect(global.fetch.mock.calls).toEqual([[codeAt]])
+    // What it imports is not a file the site can show.
+    expect(wrapper.find('.druxt-example-source').text()).toContain('./A.vue')
+    expect(wrapper.find('.druxt-example-source__link').exists()).toBe(false)
+    expect(wrapper.find('.druxt-example-source').exists()).toBe(true)
+    const note = wrapper.find('.druxt-example-panel__note')
+    expect(note.text()).toContain('B is from the @druxt-contrib/canvas package')
+    expect(wrapper.text()).not.toContain('Druxt drew this itself')
+    // It is not a file of the example's to change, so it is drawn over.
+    expect(wrapper.text()).not.toContain('Open in the editor')
+    await button(note, 'Names tried').trigger('click')
+    expect(wrapper.find('.is-used').text()).toContain('B')
+    // Nothing is above the first name.
+    const first = await show(partAt(place(), { ...own, options: ['B'] }))
+    expect(first.wrapper.text()).not.toContain('higher up the list, add')
+    expect(first.wrapper.find('.druxt-example-panel__note').text()).toBe(
+      'B is from the @druxt-contrib/canvas package.'
+    )
+  })
+
+  test('names the component that drew the part where its file is not known', async () => {
+    const own = { drawn: 'B', file: '', options: ['A', 'B'] }
+    const { wrapper } = await show(partAt(place(), own))
+    const note = wrapper.find('.druxt-example-panel__note').text()
+    expect(note).toContain('B drew this.')
+    expect(note).not.toContain('itself')
+  })
+
   test('goes to the file whose own template draws the part', async () => {
     const slotOf = {
       depth: 2,
