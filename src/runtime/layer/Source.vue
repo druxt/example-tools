@@ -46,7 +46,7 @@ const startOf = ({ el }) => {
  * A file's text, with its lines numbered and its code in colour. The numbers
  * are the styles', so a selection of the text has none of them. An element that
  * goes on over more lines than one folds, and an import of another of the
- * example's files goes to it. A slot opens to what it renders.
+ * example's files goes to it. A slot says how much it renders, and opens to it.
  */
 export default {
   name: 'DruxtExampleSource',
@@ -59,6 +59,8 @@ export default {
     label: { type: String, required: true },
     /** The parts of the page that are in the file's slots. */
     rendered: { type: Array, default: () => [] },
+    /** The names of the slots that put nothing on the page. */
+    empty: { type: Array, default: () => [] },
     /** What the file's component has, from an inspector's `values`. */
     values: { type: Object, default: null },
     /** Gives one of the tools' words. */
@@ -206,14 +208,37 @@ export default {
         : [...this[list], line]
     },
 
-    /** The parts in the slot on a line, or those that can be. */
-    partsIn(index) {
+    /** The name of the slot on a line. */
+    slotOn(index) {
       const [first, ...more] = this.lines.slice(index)
       const at = first.findIndex(([, text]) => text === 'slot')
-      const name = slotName([...first.slice(at + 1), ...more.flat()])
+      return slotName([...first.slice(at + 1), ...more.flat()])
+    },
+
+    /** The parts in the slot on a line, or those that can be. */
+    partsIn(index) {
+      const name = this.slotOn(index)
       return this.rendered.filter(
         ({ slots = [] }) => !name || !slots.length || slots.includes(name)
       )
+    },
+
+    /** Whether the parts of the slot on a line are known to be in it. */
+    isKnown(index) {
+      const name = this.slotOn(index)
+      return this.partsIn(index).every(({ slots = [] }) => slots.includes(name))
+    },
+
+    /** Whether the slot on a line has something of its own to show. */
+    hasOwn(index) {
+      const { end, line } = this.tagEnd(index)
+      if (!end || end[1] === '/>') return false
+      const [first, ...more] = this.lines.slice(line)
+      const inside = [...first.slice(first.indexOf(end) + 1), ...more.flat()]
+      const next = inside.find(
+        ([kind, text]) => kind !== 'comment' && text.trim()
+      )
+      return !!next && next[1] !== '</'
     },
 
     /** The line that ends the tag of the slot on a line, and what ends it. */
@@ -255,12 +280,47 @@ export default {
         return [line, { end, index, isClosed }]
       })
     )
-    const hasSlot = (index) =>
+    const isSlot = (index) =>
       this.lines[index].some(
         ([kind, text], at, tokens) =>
           kind === 'tag' && text === 'slot' && tokens[at - 1][1] === '<'
-      ) && this.partsIn(index).length > 0
-    // The button that opens and closes an element, or what a slot renders.
+      )
+    const hasSlot = (index) => isSlot(index) && this.partsIn(index).length > 0
+    // What each slot has on the page, by the line its tag ends on.
+    const said = new Map()
+    this.lines.forEach((tokens, index) => {
+      if (!isSlot(index)) return
+      const count = this.partsIn(index).length
+      const { line } = this.tagEnd(index)
+      // One with a text of its own shows that when it is empty.
+      const isEmpty =
+        !count && !this.hasOwn(index) && this.empty.includes(this.slotOn(index))
+      if (count || isEmpty) said.set(line, { count, index })
+    })
+    // The words are the styles', as the numbers are.
+    const say = ({ count, index }) => {
+      // One whose name only the page knows can have any of them.
+      const shows = this.isKnown(index) ? 'slotShows' : 'slotMayShow'
+      const label = count
+        ? this.t(count > 1 ? shows : `${shows}One`, { count })
+        : this.t('slotEmpty')
+      if (!count)
+        return h('span', {
+          class: 'druxt-example-source__empty',
+          attrs: { role: 'note', 'aria-label': label, 'data-label': label },
+        })
+      return h('button', {
+        class: 'druxt-example-source__slot',
+        attrs: {
+          type: 'button',
+          'aria-expanded': this.slots.includes(index) ? 'true' : 'false',
+          'aria-label': label,
+          'data-label': label,
+        },
+        on: { click: () => this.toggle(index, 'slots') },
+      })
+    }
+    // The button that opens and closes an element.
     const arrow = (isOpen, label, click) =>
       h('button', {
         class: 'druxt-example-source__fold',
@@ -272,7 +332,7 @@ export default {
         on: { click },
       })
     const names = []
-    // The name of a slot whose element folds, which has the arrow.
+    // The name of a slot opens it too, for a pointer.
     const draw = (tokens, slot, slotLink) =>
       tokens.map(({ name, token }) => {
         const drawn = drawTokens(h, [token])
@@ -319,17 +379,20 @@ export default {
       const isOpen = this.slots.includes(index)
       const toggleSlot = () => this.toggle(index, 'slots')
       const slot =
-        end &&
         hasSlot(index) &&
         this.lines[index].find(
           ([kind, text]) => kind === 'tag' && text === 'slot'
         )
       const drawn = tokens.length
         ? draw(tokens, slot, (word) =>
-            link(word, toggleSlot, {
-              'aria-expanded': isOpen ? 'true' : 'false',
-              'aria-label': this.t('inSlot'),
-            })
+            h(
+              'span',
+              {
+                class: 'druxt-example-source__link',
+                on: { click: toggleSlot },
+              },
+              word
+            )
           )
         : [' ']
       const buttons = [
@@ -339,9 +402,13 @@ export default {
             this.t('fold', { from: index + 1, to: end + 1 }),
             () => this.toggle(index)
           ),
-        // One with a text of its own for when it is empty folds there, and
-        // its name opens it.
-        !end && hasSlot(index) && arrow(isOpen, this.t('inSlot'), toggleSlot),
+        // For a pointer too, as its label is the button that opens it.
+        !end &&
+          hasSlot(index) &&
+          h('span', {
+            class: ['druxt-example-source__fold', { 'is-closed': !isOpen }],
+            on: { click: toggleSlot },
+          }),
       ]
       // Folded, it goes on with how it ends.
       const rest = isFolded && [
@@ -355,7 +422,7 @@ export default {
           class: { 'is-marked': index === this.marked },
           attrs: { 'data-line': index + 1 },
         },
-        [buttons, drawn, rest]
+        [buttons, drawn, said.has(index) && say(said.get(index)), rest]
       )
     }
     // What a slot has in it on this page, as elements in it. They are not in

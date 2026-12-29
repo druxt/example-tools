@@ -84,7 +84,11 @@ export default {
   slotDrawing:
     '{name} dibuja esto en su propia plantilla, así que Druxt no buscó ningún componente.',
   inside: 'Dentro de {name}',
-  inSlot: 'Lo que muestra este slot aquí',
+  slotShows: 'Muestra {count} componentes',
+  slotShowsOne: 'Muestra 1 componente',
+  slotMayShow: 'Puede mostrar {count} componentes',
+  slotMayShowOne: 'Puede mostrar 1 componente',
+  slotEmpty: 'Vacío en esta página',
   backTo: 'Volver a {name}',
   openOnGitHub: 'Abrir en GitHub',
   partDocs: 'Docs de {name}',

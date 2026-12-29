@@ -132,6 +132,7 @@
           :label="tools.t('sourceCode')"
           :t="tools.t"
           :rendered="rendered"
+          :empty="empty"
           :values="values"
           @follow="follow"
           @show="enter"
@@ -291,6 +292,8 @@ export default {
     lost: false,
     missing: false,
     opened: false,
+    /** The names of the file's slots that put nothing on this page. */
+    empty: [],
     /** What the slots of the file have in them. */
     rendered: [],
     source: '',
@@ -405,6 +408,7 @@ export default {
         missing: false,
         opened: false,
         rendered: [],
+        empty: [],
         source: '',
       })
       this.isLeft = !!el && isRight(el)
@@ -461,8 +465,13 @@ export default {
 
     /** Reads what is in the file's slots, if it has any. */
     lookInSlots() {
-      if (this.inspector && /<slot\b/.test(this.source))
-        this.rendered = this.inspector.inSlots(this.part)
+      const { inspector, part, source } = this
+      if (!inspector || !/<slot\b/.test(source)) return
+      this.rendered = inspector.inSlots(part)
+      const named = source.matchAll(/<slot\b[^>]*?\sname=(["'])(.+?)\1/g)
+      this.empty = ['default', ...[...named].map(([, , name]) => name)].filter(
+        (name) => inspector.isSlotEmpty(part, name)
+      )
     },
 
     /** Reads it all again, once for all that changes together. */

@@ -853,6 +853,7 @@
 }
 /* Between a line's number and its code. */
 [data-druxt-example='layer'] .druxt-example-source__fold {
+  cursor: pointer;
   position: absolute;
   top: 0;
   left: 38px;
@@ -874,7 +875,7 @@
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
-.druxt-example-source__fold[aria-expanded='false']::before {
+.druxt-example-source__fold:is([aria-expanded='false'], .is-closed)::before {
   transform: rotate(-45deg);
 }
 [data-druxt-example='layer'] .druxt-example-source__fold:hover {
@@ -894,12 +895,39 @@
   text-decoration: underline dotted #8496a8;
   text-underline-offset: 3px;
   white-space: pre;
+  cursor: pointer;
 }
 [data-druxt-example='layer'] .druxt-example-source__link:hover {
   background: #2c3f52;
   text-decoration-style: solid;
 }
 [data-druxt-example='layer'] .druxt-example-source__link:focus-visible {
+  outline: 2px solid #7cc5f1;
+  outline-offset: 1px;
+}
+/* What a slot has on the page: a button that opens it, or that it is empty. */
+[data-druxt-example='layer'] .druxt-example-source__slot,
+[data-druxt-example='layer'] .druxt-example-source__empty {
+  margin-left: 12px;
+  font: 12px/18px var(--druxt-example-font);
+  user-select: none;
+}
+[data-druxt-example='layer'] .druxt-example-source__slot {
+  padding: 0 8px;
+  border-radius: 9px;
+  background: #2c3f52;
+  color: #cfe6f8;
+}
+[data-druxt-example='layer'] .druxt-example-source__empty {
+  color: #8496a8;
+}
+:is(.druxt-example-source__slot, .druxt-example-source__empty)::before {
+  content: attr(data-label);
+}
+[data-druxt-example='layer'] .druxt-example-source__slot:hover {
+  background: #3a5167;
+}
+[data-druxt-example='layer'] .druxt-example-source__slot:focus-visible {
   outline: 2px solid #7cc5f1;
   outline-offset: 1px;
 }
